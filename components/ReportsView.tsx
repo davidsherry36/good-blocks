@@ -624,6 +624,60 @@ function ListView({
   );
 }
 
+function SummaryGauge({ blocks, totalMs, count }: { blocks: Block[]; totalMs: number; count: number }) {
+  const hours = totalMs / 3600000;
+  const rows = CATEGORIES.map((category) => ({
+    category,
+    ms: blocks.filter((block) => block.category === category.id).reduce((sum, block) => sum + blockDurationMs(block), 0),
+  })).filter((row) => row.ms > 0);
+  const radius = 54;
+  const circumference = Math.PI * radius;
+  const segments = rows.reduce<{ category: (typeof CATEGORIES)[number]; ms: number; length: number; offset: number }[]>(
+    (list, row) => {
+      const length = totalMs > 0 ? (row.ms / totalMs) * circumference : 0;
+      const offset = list.reduce((sum, item) => sum + item.length, 0);
+      list.push({ ...row, length, offset });
+      return list;
+    },
+    [],
+  );
+
+  return (
+    <div className="gauge-stage">
+      <div className="gauge-card">
+        <div className="pill-tag mint">THIS WEEK</div>
+        <svg className="gauge-arc" viewBox="0 0 140 86" aria-hidden="true">
+          <path d="M16 74 A54 54 0 0 1 124 74" fill="none" stroke="#efe8db" strokeWidth="14" strokeLinecap="round" />
+          {segments.map((segment) => (
+            <path
+              key={segment.category.id}
+              d="M16 74 A54 54 0 0 1 124 74"
+              fill="none"
+              stroke={segment.category.color}
+              strokeWidth="14"
+              strokeLinecap="butt"
+              strokeDasharray={`${segment.length} ${circumference}`}
+              strokeDashoffset={-segment.offset}
+            />
+          ))}
+          <circle cx="16" cy="74" r="3" fill="#5c5852" />
+        </svg>
+        <div className="gauge-value">{hours >= 10 ? hours.toFixed(0) : hours.toFixed(1)}</div>
+        <div className="gauge-unit">hours logged</div>
+        <div className="gauge-legend">
+          <span>{count} {count === 1 ? "block" : "blocks"}</span>
+          {rows.slice(0, 3).map((row) => (
+            <span key={row.category.id}>
+              <i style={{ background: row.category.color }} />
+              {row.category.short}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SummaryView({
   blocks,
   activities,
@@ -666,6 +720,7 @@ function SummaryView({
           </button>
         ))}
       </div>
+      <SummaryGauge blocks={inWindow} totalMs={t.ms} count={t.count} />
       <div className="sum">
         <div>
           <div className="v">{formatDuration(t.ms)}</div>

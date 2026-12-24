@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CATEGORY_BY_ID } from "@/lib/catalog";
+import { CATEGORY_BY_ID, defaultMinutesFor } from "@/lib/catalog";
 import {
   formatBannerDate,
   formatClock,
@@ -133,16 +133,19 @@ export function HomeView({
               <div
                 className={`tile${running ? " running" : ""}`}
                 key={activity.id}
-                style={{ background: color.tint, ["--tile" as string]: color.color, ["--tile-ink" as string]: color.ink }}
+                style={{ backgroundColor: color.tint, ["--tile" as string]: color.color, ["--tile-ink" as string]: color.ink }}
               >
                 <div className="wm" style={{ color: color.color }}>
                   <ActivityIcon name={activity.icon} size={92} />
                 </div>
                 <div className="top">
-                  <div className="ic" style={{ background: "#fff", color: color.color }}>
+                  <div className="ic" style={{ color: color.ink }}>
                     <ActivityIcon name={activity.icon} size={20} />
                   </div>
-                  <div className="nm" style={{ color: color.ink }}>{activity.shortName}</div>
+                  <div className="tile-copy">
+                    <div className="nm">{activity.shortName}</div>
+                    <span className="pill-tag">{defaultMinutesFor(activity.slug)}M</span>
+                  </div>
                 </div>
                 <div className="last">
                   {tileLastLabel({
@@ -168,7 +171,6 @@ export function HomeView({
                   <button
                     className="st"
                     type="button"
-                    style={{ background: color.ink, color: "#fff" }}
                     onClick={() => onStart(activity)}
                   >
                     <PlayIcon />
