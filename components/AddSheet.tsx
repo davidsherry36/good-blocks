@@ -14,6 +14,8 @@ export function AddSheet({
   activities,
   busy,
   error,
+  initialActivityId = null,
+  initialMode = "timer",
   onClose,
   onStart,
   onSaveManual,
@@ -21,16 +23,20 @@ export function AddSheet({
   activities: Activity[];
   busy: boolean;
   error: string | null;
+  initialActivityId?: string | null;
+  initialMode?: "timer" | "manual";
   onClose: () => void;
   onStart: (activityId: string, target: TargetMinutes, intention: string) => void;
   onSaveManual: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void | Promise<boolean | void>;
 }) {
-  const [mode, setMode] = useState<"timer" | "manual">("timer");
-  const [activityId, setActivityId] = useState<string | null>(null);
-  const [target, setTarget] = useState<TargetMinutes>(45);
+  const initialActivity = activities.find((activity) => activity.id === initialActivityId) ?? null;
+  const initialMinutes = initialActivity ? defaultMinutesFor(initialActivity.slug) : 45;
+  const [mode, setMode] = useState<"timer" | "manual">(initialMode);
+  const [activityId, setActivityId] = useState<string | null>(initialActivity?.id ?? null);
+  const [target, setTarget] = useState<TargetMinutes>(targetFromMinutes(initialMinutes) ?? initialMinutes);
   const [intention, setIntention] = useState("");
   const now = useMemo(() => new Date(), []);
-  const [startedAt, setStartedAt] = useState(() => new Date(now.getTime() - 45 * 60_000));
+  const [startedAt, setStartedAt] = useState(() => new Date(now.getTime() - initialMinutes * 60_000));
   const [endedAt, setEndedAt] = useState(now);
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);

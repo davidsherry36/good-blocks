@@ -14,7 +14,7 @@ import {
 } from "@/lib/time";
 import type { Activity, AppState, Block, Timer } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
-import { GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
+import { ChevronIcon, GearIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
 import { QuickLog } from "./QuickLog";
 import { TimeField } from "./TimeField";
 import { TodayStack } from "./TodayStack";
@@ -28,6 +28,7 @@ export function HomeView({
   onOpenMenu,
   onEditPins,
   onOpenAdd,
+  onQuickLog,
   onStart,
   onPause,
   onResume,
@@ -46,6 +47,7 @@ export function HomeView({
   onOpenMenu: () => void;
   onEditPins: () => void;
   onOpenAdd: () => void;
+  onQuickLog: (activity: Activity) => void;
   onStart: (activity: Activity) => void;
   onPause: () => void;
   onResume: () => void;
@@ -64,8 +66,6 @@ export function HomeView({
     .map((id) => state.activities.find((activity) => activity.id === id))
     .filter((activity): activity is Activity => Boolean(activity && !activity.archived));
   const active = state.activities.filter((activity) => !activity.archived);
-  const dots = active.slice(0, 16);
-
   return (
     <div className="screen home">
       <div className="hdr">
@@ -136,6 +136,22 @@ export function HomeView({
             const activityTodayMs = mine
               .filter((block) => sameDay(new Date(block.startedAt), today))
               .reduce((sum, block) => sum + blockDurationMs(block), 0);
+            const minutes = defaultMinutesFor(activity.slug);
+            const recency = tileLastLabel({
+              running: Boolean(running),
+              paused,
+              lastStartedAt: last?.startedAt ?? null,
+              todayMs: activityTodayMs,
+              now: today,
+            })
+              .replace(/^Last: /, "")
+              .replace(/^Today · /, "Today ")
+              .replace(/^Not logged yet$/, "");
+            const meta = running && state.timer
+              ? `${minutes}m · ${paused ? "Paused" : formatClock(timerElapsedMs(state.timer, now))}`
+              : recency
+                ? `${minutes}m · ${recency}`
+                : `${minutes}m`;
             return (
               <div
                 className={`tile${running ? " running" : ""}${paused ? " paused" : ""}`}
@@ -146,46 +162,33 @@ export function HomeView({
                   ["--tile-ink" as string]: color.ink,
                 }}
               >
-                <div className="top">
-                  <div className="ic">
-                    <BlockShape3D shape={activity.shape} color={activity.color} size={60} building={Boolean(running)} />
-                  </div>
-                  <div className="tile-copy">
-                    <div className="nm">
-                      <i className="pigment" style={{ background: activity.color }} />
-                      {activity.shortName}
-                    </div>
-                    <span className="pill-tag">{defaultMinutesFor(activity.slug)}M</span>
-                  </div>
-                </div>
-                <div className="last">
-                  {tileLastLabel({
-                    running: Boolean(running),
-                    paused,
-                    lastStartedAt: last?.startedAt ?? null,
-                    todayMs: activityTodayMs,
-                    now: today,
-                  })}
-                </div>
-                {running && state.timer ? (
-                  <button
-                    className="live-pill"
-                    type="button"
-                    style={{ color: color.ink }}
-                    onClick={onFocusTimer}
-                    aria-label={`${activity.shortName} is timing`}
-                  >
-                    {paused ? <PauseIcon size={11} color={color.ink} /> : <i />}
-                    {paused ? "Paused" : formatClock(timerElapsedMs(state.timer, now))}
-                  </button>
+                <button
+                  className="tile-hit"
+                  type="button"
+                  aria-label={running ? `${activity.name} is timing` : `Start ${activity.name}`}
+                  onClick={() => (running ? onFocusTimer() : onStart(activity))}
+                >
+                  <span className="ic">
+                    <BlockShape3D shape={activity.shape} color={activity.color} size={66} building={Boolean(running && !paused)} />
+                  </span>
+                  <span className="nm">{activity.name}</span>
+                  <span className="last">{meta}</span>
+                </button>
+                {running ? (
+                  <span className="tile-live" aria-hidden="true">
+                    {paused ? <PauseIcon size={11} color="#1c1917" /> : <i />}
+                  </span>
                 ) : (
                   <button
-                    className="st"
+                    className="tile-log"
                     type="button"
-                    onClick={() => onStart(activity)}
+                    aria-label={`Log ${activity.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onQuickLog(activity);
+                    }}
                   >
-                    <PlayIcon />
-                    Start
+                    +
                   </button>
                 )}
               </div>
@@ -196,17 +199,12 @@ export function HomeView({
 
       <div className="home-all">
         <button className="all" type="button" onClick={onOpenAdd}>
-          <span className="plus">
-            <PlusIcon />
-          </span>
           <span>
             <span className="t1">All {active.length} activities</span>
             <span className="t2">Start a timer or log a past block</span>
           </span>
-          <span className="dots4">
-            {dots.map((activity) => (
-              <i key={activity.id} style={{ ["--pearl-color" as string]: activity.color }} />
-            ))}
+          <span className="all-chevron">
+            <ChevronIcon dir="right" size={16} />
           </span>
         </button>
       </div>
@@ -260,20 +258,12 @@ function LiveCard({
         ["--pigment-ink" as string]: color.ink,
       }}
     >
-      <div className="live-start">
-        <TimeField
-          label="Start Time"
-          value={new Date(timer.startedAt)}
-          onChange={onStartedAt}
-          max={new Date(now)}
-        />
-      </div>
       <div className="row1">
         <div className="circ">
           <BlockShape3D shape={timer.shape} color={timer.color} size={104} building={!paused} />
         </div>
         <div>
-          <div className="nm">{timer.shortName}</div>
+          <div className="nm">{timer.activityName}</div>
           <div className="sub">
             <i className="pearl-dot" />
             {paused ? "Paused" : "Timing"}
@@ -313,17 +303,12 @@ function LiveCard({
         </div>
       ) : null}
       <div className="live-btns">
-        {paused ? (
-          <button className="pause" type="button" onClick={onResume}>
-            <PlayIcon size={12} />
-            Resume
-          </button>
-        ) : (
-          <button className="pause" type="button" onClick={onPause}>
-            <PauseIcon color="currentColor" />
-            Pause
-          </button>
-        )}
+        <TimeField
+          label="Start Time"
+          value={new Date(timer.startedAt)}
+          onChange={onStartedAt}
+          max={new Date(now)}
+        />
         <button className="stop" type="button" onClick={onStop}>
           <span className="stop-hw">
             <StopIcon color="#fff8ea" />
@@ -331,9 +316,22 @@ function LiveCard({
           Stop & Save
         </button>
       </div>
-      <button className="discard" type="button" onClick={onDiscard}>
-        Discard
-      </button>
+      <div className="live-quiet">
+        {paused ? (
+          <button type="button" onClick={onResume}>
+            <PlayIcon size={12} />
+            Resume
+          </button>
+        ) : (
+          <button type="button" onClick={onPause}>
+            <PauseIcon color="currentColor" />
+            Pause
+          </button>
+        )}
+        <button className="discard" type="button" onClick={onDiscard}>
+          Discard
+        </button>
+      </div>
     </div>
   );
 }

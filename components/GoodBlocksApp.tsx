@@ -70,6 +70,7 @@ export function GoodBlocksApp() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
   const [sheet, setSheet] = useState<"add" | "pins" | "save" | "walk" | null>(null);
+  const [logActivityId, setLogActivityId] = useState<string | null>(null);
   const [walkPrompt, setWalkPrompt] = useState<{ blockId: string } | null>(null);
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
@@ -268,6 +269,12 @@ export function GoodBlocksApp() {
             onEditPins={() => setSheet("pins")}
             onOpenAdd={() => {
               setActionError(null);
+              setLogActivityId(null);
+              setSheet("add");
+            }}
+            onQuickLog={(activity) => {
+              setActionError(null);
+              setLogActivityId(activity.id);
               setSheet("add");
             }}
             busy={busy}
@@ -416,7 +423,12 @@ export function GoodBlocksApp() {
           activities={state.activities}
           busy={busy}
           error={actionError}
-          onClose={() => setSheet(null)}
+          initialActivityId={logActivityId}
+          initialMode={logActivityId ? "manual" : "timer"}
+          onClose={() => {
+            setSheet(null);
+            setLogActivityId(null);
+          }}
           onStart={(activityId, target, note) => {
             const activity = state.activities.find((item) => item.id === activityId);
             startActivity(activityId, target, note, activity?.shortName ?? "this block");
