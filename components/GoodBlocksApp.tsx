@@ -305,9 +305,10 @@ export function GoodBlocksApp() {
               }, "Block logged")
             }
             onFocusTimer={() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onEditBlock={setEditing}
           />
         ) : null}
-        {tab === "log" ? <LogView blocks={state.blocks} onEdit={setEditing} /> : null}
+        {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} /> : null}
         {tab === "reports" ? (
           <ReportsView
             blocks={state.blocks}

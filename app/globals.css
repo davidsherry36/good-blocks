@@ -178,15 +178,15 @@ input, textarea, select { font-size: 16px; }
 .live-clock i { font-style: normal; font-size: 28px; font-weight: 600; line-height: 1; padding-top: 2px; color: var(--ink-soft); }
 .live .row1 { display: flex; align-items: center; gap: 12px; position: relative; }
 .live .circ {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: #f6f4ef;
+  width: 112px;
+  height: 112px;
+  border-radius: 28px;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  border: 1px solid var(--hairline);
+  border: 0;
 }
 .live .row1 > div:nth-child(2) { min-width: 0; flex: 1; }
 .live .nm { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 24px; font-weight: 500; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1512,38 +1512,101 @@ button, .tile, .all, .quick-bar, .pill-btn, .cta, .icon-btn, .chip, .durs button
   flex-direction: column;
   justify-content: flex-end;
 }
-.today-stack-row {
+.day-sculpture { display: flex; flex-direction: column; align-items: center; }
+.day-sculpture-stage {
+  position: relative;
+  margin: 4px auto 0;
+  max-width: 100%;
+}
+.day-sculpture-plinth {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 6px;
+  height: 18px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(92, 64, 38, 0.16), rgba(92, 64, 38, 0));
+}
+.day-sculpture-piece {
+  position: absolute;
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  overflow-x: auto;
-  padding: 8px 4px 0;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  filter: drop-shadow(0 8px 10px rgba(92, 64, 38, 0.12));
 }
-.today-stack-piece {
-  flex: none;
-  display: flex;
-  align-items: flex-end;
-  animation: stack-settle 420ms var(--spring) both;
-  animation-delay: calc(var(--stack-i, 0) * 40ms);
+.day-sculpture-piece.on { filter: drop-shadow(0 10px 14px rgba(92, 64, 38, 0.22)); }
+.day-sculpture-piece.settling { animation: block-settle 720ms var(--spring) both; }
+.day-sculpture-ao {
+  position: absolute;
+  left: 18%;
+  right: 10%;
+  bottom: 8%;
+  height: 16%;
+  border-radius: 50%;
+  background: rgba(58, 42, 28, 0.16);
+  filter: blur(5px);
+  pointer-events: none;
 }
-.today-stack-empty {
+.day-sculpture-empty {
   display: flex;
   justify-content: center;
-  opacity: 0.55;
+  padding-top: 18px;
+  opacity: 0.7;
 }
-.today-stack-plinth {
-  height: 10px;
-  margin-top: 2px;
-  border-radius: 999px;
-  background: #eceae4;
+.day-sculpture-chip {
+  margin-top: 10px;
+  width: min(100%, 320px);
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+.day-sculpture-chip b {
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+.day-sculpture-chip span, .day-sculpture-chip em {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-style: normal;
+}
+.day-sculpture-chip button {
+  justify-self: start;
+  margin-top: 6px;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 13px;
+}
+.day-sculpture-hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.day-sculpture-card { padding: 14px 12px 12px; }
+.day-sculpture-card .ttl { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 8px; }
+.day-sculpture-card .ttl .a { font-size: 15px; font-weight: 650; }
+.day-sculpture-card .ttl .b { font-size: 12px; font-weight: 500; color: var(--muted); }
+.log-sculpture { margin: 0 18px 10px; }
+@keyframes block-settle {
+  from { transform: translateY(-18px); opacity: 0.35; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 .tile .ic {
-  width: 46px;
-  height: 46px;
+  width: 64px;
+  height: 64px;
   background: transparent;
   border: 0;
 }
+.tile { min-height: 168px; overflow: visible; }
+.tile .top { align-items: center; }
 
 .look-list { margin-top: 12px; }
 .look-row {

@@ -18,6 +18,7 @@ import {
 } from "@/lib/time";
 import type { Activity, Block, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
+import { DaySculpture } from "./DaySculpture";
 import { ChevronIcon, ExportIcon } from "./Icons";
 
 type ReportTab = "day" | "week" | "list" | "summary";
@@ -115,6 +116,7 @@ export function ReportsView({
         <DayView
           day={anchor}
           blocks={blocks.filter((block) => sameDay(new Date(block.startedAt), anchor))}
+          activities={activities}
           onPrev={() => setAnchor(addDays(anchor, -1))}
           onNext={() => setAnchor(addDays(anchor, 1))}
           onEdit={onEdit}
@@ -471,12 +473,14 @@ function CategoryBreakdown({ blocks }: { blocks: Block[] }) {
 function DayView({
   day,
   blocks,
+  activities,
   onPrev,
   onNext,
   onEdit,
 }: {
   day: Date;
   blocks: Block[];
+  activities: Activity[];
   onPrev: () => void;
   onNext: () => void;
   onEdit: (block: Block) => void;
@@ -494,6 +498,13 @@ function DayView({
         nextDisabled={day.getTime() >= today.getTime()}
       />
       <SummaryStrip blocks={blocks} />
+      <div className="card day-sculpture-card">
+        <div className="ttl">
+          <div className="a">The day, linked</div>
+          <div className="b">Tap a block</div>
+        </div>
+        <DaySculpture blocks={blocks} activities={activities} onOpen={onEdit} />
+      </div>
       <div className="card chart">
         <div className="ttl">
           <div className="a">Through the day</div>

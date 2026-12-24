@@ -12,7 +12,7 @@ import {
   timerElapsedMs,
   blockDurationMs,
 } from "@/lib/time";
-import type { Activity, AppState, Timer } from "@/lib/types";
+import type { Activity, AppState, Block, Timer } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
 import { QuickLog } from "./QuickLog";
@@ -36,6 +36,7 @@ export function HomeView({
   onStartedAt,
   onQuickSave,
   onFocusTimer,
+  onEditBlock,
 }: {
   state: AppState;
   now: number;
@@ -53,6 +54,7 @@ export function HomeView({
   onStartedAt: (startedAt: Date) => void;
   onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
   onFocusTimer: () => void;
+  onEditBlock: (block: Block) => void;
 }) {
   const today = new Date(now);
   const todayBlocks = state.blocks.filter((block) => sameDay(new Date(block.startedAt), today));
@@ -96,7 +98,7 @@ export function HomeView({
         </div>
       </div>
 
-      <TodayStack blocks={todayBlocks} activities={state.activities} timer={state.timer} now={now} />
+      <TodayStack blocks={todayBlocks} activities={state.activities} timer={state.timer} now={now} onOpen={onEditBlock} />
 
       <QuickLog activities={state.activities} busy={busy} onSave={onQuickSave} />
 
@@ -146,7 +148,7 @@ export function HomeView({
               >
                 <div className="top">
                   <div className="ic">
-                    <BlockShape3D shape={activity.shape} color={activity.color} size={42} building={Boolean(running)} />
+                    <BlockShape3D shape={activity.shape} color={activity.color} size={60} building={Boolean(running)} />
                   </div>
                   <div className="tile-copy">
                     <div className="nm">
@@ -268,7 +270,7 @@ function LiveCard({
       </div>
       <div className="row1">
         <div className="circ">
-          <BlockShape3D shape={timer.shape} color={timer.color} size={44} building={!paused} />
+          <BlockShape3D shape={timer.shape} color={timer.color} size={104} building={!paused} />
         </div>
         <div>
           <div className="nm">{timer.shortName}</div>

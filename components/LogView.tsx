@@ -2,10 +2,19 @@
 
 import { formatSteps, isWalkActivity } from "@/lib/catalog";
 import { blockDurationMs, dayKey, formatDuration, formatRange, formatShortDate, sameDay } from "@/lib/time";
-import type { Block } from "@/lib/types";
+import type { Activity, Block } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
+import { DaySculpture } from "./DaySculpture";
 
-export function LogView({ blocks, onEdit }: { blocks: Block[]; onEdit: (block: Block) => void }) {
+export function LogView({
+  blocks,
+  activities,
+  onEdit,
+}: {
+  blocks: Block[];
+  activities: Activity[];
+  onEdit: (block: Block) => void;
+}) {
   const now = new Date();
   const groups = new Map<string, Block[]>();
   for (const block of blocks) {
@@ -31,6 +40,9 @@ export function LogView({ blocks, onEdit }: { blocks: Block[]; onEdit: (block: B
           return (
             <section key={key}>
               <div className="log-day">{label}</div>
+              <div className="card day-sculpture-card log-sculpture">
+                <DaySculpture blocks={items} activities={activities} onOpen={onEdit} />
+              </div>
               <div className="log-card">
                 {items.map((block) => (
                   <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
