@@ -2,30 +2,30 @@
 
 import { useMemo, useState } from "react";
 import { formatSteps, isWalkActivity } from "@/lib/catalog";
+import { resolveShape, shapeFootprint } from "@/lib/shapes";
 import { blockDurationMs, dayKey, formatDuration, formatRange, formatShortDate, sameDay } from "@/lib/time";
 import type { Block } from "@/lib/types";
-import { BlockShape3D } from "./BlockShape3D";
+import { BlockShape3D, CeramicPearl } from "./BlockShape3D";
 
 const GROUND: Record<string, number> = {
-  monolith: 6,
-  cube: 6,
-  "double-block": 5,
-  step: 5,
+  slab: 6,
+  pair: 6,
+  cube: 5,
+  steps: 5,
   "l-block": 5,
-  bridge: 4,
+  capsule: 4,
   cylinder: 3,
-  capsule: 3,
-  prism: 2,
-  wedge: 2,
+  wedge: 3,
+  quarter: 3,
+  pillar: 2,
   arch: 1,
   dome: 1,
 };
 
 function pieceSize(count: number): number {
-  if (count <= 6) return 68;
-  if (count <= 12) return 58;
-  if (count <= 22) return 50;
-  if (count <= 36) return 46;
+  if (count <= 5) return 62;
+  if (count <= 12) return 52;
+  if (count <= 22) return 44;
   return 38;
 }
 
@@ -38,7 +38,7 @@ export function CeramicTower({
 }) {
   const ordered = useMemo(() => {
     return [...blocks].sort((a, b) => {
-      const ground = (GROUND[b.shape] ?? 3) - (GROUND[a.shape] ?? 3);
+      const ground = (GROUND[resolveShape(b.shape)] ?? 3) - (GROUND[resolveShape(a.shape)] ?? 3);
       if (ground !== 0) return ground;
       return new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime();
     });
@@ -56,22 +56,41 @@ export function CeramicTower({
   const visible = scrub
     ? ordered.filter((block) => dayKey(new Date(block.startedAt)) <= scrub)
     : ordered;
-  const size = pieceSize(Math.max(1, visible.length));
-  const step = Math.round(size * 0.52);
+  const unit = pieceSize(Math.max(1, visible.length));
   const chronoIndex = new Map(
     [...visible]
       .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
       .map((block, index) => [block.id, index]),
   );
   const active = visible.find((block) => block.id === selected) ?? null;
-  const towerHeight = Math.max(168, 48 + Math.max(visible.length, 1) * step + size);
+
+  const columns = visible.length > 10 ? 2 : 1;
+  const placed = useMemo(() => {
+    const next: { block: Block; w: number; h: number; bottom: number; left: number; z: number }[] = [];
+    const cursors = Array.from({ length: columns }, () => 32);
+    visible.forEach((block, index) => {
+      const foot = shapeFootprint(block.shape);
+      const minutes = Math.max(8, Math.round(blockDurationMs(block) / 60000));
+      const scale = Math.min(1.08, Math.max(0.92, 0.9 + minutes / 280));
+      const w = Math.round(unit * Math.min(1.35, foot.w) * scale);
+      const h = Math.round(unit * Math.min(1.2, foot.h) * scale);
+      const col = index % columns;
+      const left = columns === 1 ? -w / 2 : col === 0 ? -w - 3 : 3;
+      next.push({ block, w, h, bottom: cursors[col]!, left, z: index + 2 });
+      cursors[col] = cursors[col]! + Math.round(h * 0.62);
+    });
+    return next;
+  }, [columns, unit, visible]);
+
+  const towerTop = placed.reduce((max, piece) => Math.max(max, piece.bottom + piece.h), unit);
+  const towerHeight = Math.max(196, towerTop + 36);
 
   return (
     <section className="ceramic-tower" aria-label="Ceramic tower">
       <div className="ceramic-tower-head">
         <div>
           <div className="ceramic-tower-kicker">The week, rising</div>
-          <p>Each block settles into the tower.</p>
+          <p>Each piece settles onto the one below.</p>
         </div>
         <button
           className="pill-btn"
@@ -110,41 +129,49 @@ export function CeramicTower({
         </div>
         {visible.length === 0 ? (
           <div className="ceramic-tower-empty">
-            <BlockShape3D shape="cube" color="#D8C4A0" size={72} />
+            <BlockShape3D shape="cube" color="#E4D2B0" size={72} />
           </div>
         ) : (
-          visible.map((block) => {
-            const index = visible.findIndex((item) => item.id === block.id);
-            const minutes = Math.max(8, Math.round(blockDurationMs(block) / 60000));
-            const wide = (GROUND[block.shape] ?? 3) >= 5;
-            const scale = (wide ? 1.06 : 0.96) * Math.min(1.08, Math.max(0.9, 0.88 + minutes / 240));
-            const bottom = 28 + index * step;
-            const drift = ((index % 5) - 2) * 3;
-            return (
-              <button
-                key={`${replay}-${scrub ?? "all"}-${block.id}`}
-                type="button"
-                data-block={block.id}
-                className={`ceramic-tower-piece${selected === block.id ? " on" : ""}`}
+          placed.map((piece) => (
+            <button
+              key={`${replay}-${scrub ?? "all"}-${piece.block.id}`}
+              type="button"
+              data-block={piece.block.id}
+              className={`ceramic-tower-piece${selected === piece.block.id ? " on" : ""}`}
+              style={{
+                width: piece.w,
+                height: piece.h,
+                bottom: piece.bottom,
+                left: `calc(50% + ${piece.left}px)`,
+                transform: "none",
+                zIndex: selected === piece.block.id ? 80 : piece.z,
+                animationDelay: `${(chronoIndex.get(piece.block.id) ?? 0) * 70}ms`,
+              }}
+              aria-label={`${piece.block.activityName}, ${formatDuration(blockDurationMs(piece.block))}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setSelected((current) => (current === piece.block.id ? null : piece.block.id));
+              }}
+            >
+              <BlockShape3D shape={piece.block.shape} color={piece.block.color} width={piece.w} height={piece.h} shadow={false} />
+            </button>
+          ))
+        )}
+        {placed.length > 1
+          ? placed.slice(0, -1).map((piece, index) => (
+              <span
+                key={`pearl-${piece.block.id}`}
+                className="ceramic-tower-pearl"
                 style={{
-                  width: size * scale,
-                  height: size * scale,
-                  bottom,
-                  marginLeft: drift,
-                  zIndex: selected === block.id ? 80 : index + 2,
-                  animationDelay: `${(chronoIndex.get(block.id) ?? 0) * 80}ms`,
-                }}
-                aria-label={`${block.activityName}, ${formatDuration(blockDurationMs(block))}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setSelected((current) => (current === block.id ? null : block.id));
+                  left: `calc(50% + ${piece.left + piece.w / 2 - 6}px)`,
+                  bottom: piece.bottom + piece.h * 0.58,
+                  zIndex: 70,
                 }}
               >
-                <BlockShape3D shape={block.shape} color={block.color} size={Math.round(size * scale)} shadow={false} />
-              </button>
-            );
-          })
-        )}
+                <CeramicPearl size={index % 3 === 0 ? 13 : 11} />
+              </span>
+            ))
+          : null}
       </div>
 
       {days.length > 1 ? (
@@ -215,7 +242,7 @@ export function WeekSkyline({
       <div className="ceramic-tower-head">
         <div>
           <div className="ceramic-tower-kicker">Seven-day skyline</div>
-          <p>Each day rises on the same stone line.</p>
+          <p>Each day rises on the same cream line.</p>
         </div>
       </div>
       <div className="week-skyline-row">
@@ -224,8 +251,19 @@ export function WeekSkyline({
           const mine = blocks
             .filter((block) => sameDay(new Date(block.startedAt), day))
             .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime());
-          const size = mine.length > 5 ? 22 : mine.length > 3 ? 26 : 30;
-          const step = Math.round(size * 0.48);
+          const unit = mine.length > 8 ? 16 : mine.length > 5 ? 20 : mine.length > 3 ? 24 : 28;
+          const cols = mine.length > 8 ? 2 : 1;
+          const step = Math.round(unit * 0.62);
+          const rows = Math.ceil(mine.length / cols);
+          const pieces = mine.map((block, index) => {
+            const foot = shapeFootprint(block.shape);
+            const w = Math.round(unit * Math.min(1.2, foot.w));
+            const h = Math.round(unit * Math.min(1.15, foot.h));
+            const col = index % cols;
+            const row = Math.floor(index / cols);
+            return { block, w, h, bottom: 8 + row * step, shift: cols === 1 ? 0 : col === 0 ? -w / 2 - 1 : w / 2 + 1 };
+          });
+          const stackH = 8 + rows * step;
           return (
             <button
               key={key}
@@ -234,14 +272,26 @@ export function WeekSkyline({
               onClick={() => onSelectDay(selectedDay === key ? null : key)}
               aria-label={`${new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(day)}, ${mine.length} blocks`}
             >
-              <span className="week-skyline-stack" style={{ height: Math.max(54, 18 + mine.length * step + size) }}>
-                {mine.map((block, index) => (
+              <span className="week-skyline-stack" style={{ height: Math.max(58, stackH + unit) }}>
+                {pieces.map((piece) => (
                   <span
-                    key={block.id}
+                    key={piece.block.id}
                     className="week-skyline-piece"
-                    style={{ bottom: index * step, zIndex: index + 1 }}
+                    style={{
+                      bottom: piece.bottom,
+                      zIndex: piece.bottom,
+                      width: piece.w,
+                      height: piece.h,
+                      marginLeft: piece.shift,
+                    }}
                   >
-                    <BlockShape3D shape={block.shape} color={block.color} size={size} shadow={false} />
+                    <BlockShape3D
+                      shape={piece.block.shape}
+                      color={piece.block.color}
+                      width={piece.w}
+                      height={piece.h}
+                      shadow={false}
+                    />
                   </span>
                 ))}
               </span>

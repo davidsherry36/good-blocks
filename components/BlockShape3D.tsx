@@ -1,174 +1,242 @@
 "use client";
 
 import { useId } from "react";
-import { shadeHex, type BlockShape } from "@/lib/shapes";
+import { resolveShape, shadeHex, type BlockShape } from "@/lib/shapes";
 
-type Faces = { top: string; left: string; right: string; extra?: string; rim?: string };
+type Form = {
+  face: string;
+  wall: string;
+  grooves: string[];
+  sheen: { cx: number; cy: number; rx: number; ry: number };
+};
 
-function shapePaths(shape: string): Faces {
-  switch (shape as BlockShape) {
+function formFor(shape: BlockShape): Form {
+  switch (shape) {
     case "arch":
       return {
-        top: "M26 46c0-18 14-30 34-30s34 12 34 30c0 6-4 10-10 10H36c-6 0-10-4-10-10z",
-        left: "M26 52v28c0 10 10 16 22 16h8V66c-12 0-22-6-30-14z",
-        right: "M94 52v28c0 10-10 16-22 16h-8V66c12 0 22-6 30-14z",
-        extra: "M46 66c0-8 6-14 14-14s14 6 14 14v30H46z",
-        rim: "M34 42c4-14 14-22 26-22s22 8 26 22",
-      };
-    case "cylinder":
-      return {
-        top: "M28 40c0-12 14-20 32-20s32 8 32 20-14 20-32 20-32-8-32-20z",
-        left: "M28 40v34c0 12 14 20 32 20V60c-18 0-32-8-32-20z",
-        right: "M92 40v34c0 12-14 20-32 20V60c18 0 32-8 32-20z",
-        rim: "M38 34c6-8 14-12 22-12s16 4 22 12",
+        face: "M26 104V46c0-26 15-42 34-42s34 16 34 42v58c0 6-5 10-11 10H37c-6 0-11-4-11-10z",
+        wall: "M26 108V50c0-26 15-42 34-42s34 16 34 42v58c0 6-5 10-11 10H37c-6 0-11-4-11-10z",
+        grooves: ["M40 96V54c0-14 8-24 20-24s20 10 20 24v42", "M50 96V58c0-8 4-14 10-14s10 6 10 14v38"],
+        sheen: { cx: 48, cy: 36, rx: 22, ry: 18 },
       };
     case "dome":
       return {
-        top: "M20 60c0-26 18-42 40-42s40 16 40 42c0 4-3 6-8 6H28c-5 0-8-2-8-6z",
-        left: "M20 62v12c0 12 16 22 40 22V66c-16 0-30-6-40-14z",
-        right: "M100 62v12c0 12-16 22-40 22V66c16 0 30-6 40-14z",
-        rim: "M32 48c8-16 18-24 28-24s20 8 28 24",
+        face: "M16 92c0-34 18-62 44-62s44 28 44 62c0 6-5 10-12 10H28c-7 0-12-4-12-10z",
+        wall: "M16 98c0-34 18-62 44-62s44 28 44 62c0 6-5 10-12 10H28c-7 0-12-4-12-10z",
+        grooves: ["M30 86c4-24 16-40 30-40s26 16 30 40", "M42 86c2-14 8-24 18-24s16 10 18 24"],
+        sheen: { cx: 46, cy: 42, rx: 24, ry: 16 },
       };
-    case "bridge":
+    case "steps":
       return {
-        top: "M18 40c0-4 4-8 10-8h64c6 0 10 4 10 8v12c0 4-4 8-10 8H28c-6 0-10-4-10-8z",
-        left: "M18 54h20v30c0 6-4 10-10 10s-10-4-10-10V54zM82 54h20v30c0 6-4 10-10 10s-10-4-10-10V54z",
-        right: "M38 54h44v14H38z",
-        extra: "M44 68c0 12 7 20 16 20s16-8 16-20",
-        rim: "M26 40h68",
+        face: "M16 104V78c0-5 4-9 9-9h18V50c0-5 4-9 9-9h18V24c0-5 4-9 9-9h24c6 0 11 5 11 11v78c0 6-5 10-11 10H27c-6 0-11-4-11-10z",
+        wall: "M16 108V82c0-5 4-9 9-9h18V54c0-5 4-9 9-9h18V28c0-5 4-9 9-9h24c6 0 11 5 11 11v78c0 6-5 10-11 10H27c-6 0-11-4-11-10z",
+        grooves: ["M28 70h22", "M52 42h22", "M76 22h22"],
+        sheen: { cx: 78, cy: 32, rx: 18, ry: 12 },
       };
-    case "step":
+    case "pillar":
       return {
-        top: "M18 64c0-4 3-8 8-8h28V40c0-4 3-8 8-8h32c5 0 8 4 8 8v24c0 4-3 8-8 8H26c-5 0-8-4-8-8z",
-        left: "M18 68v16c0 6 4 10 10 10h26V68H18zM54 44v20h48V44c0-4-3-6-8-6H62c-5 0-8 2-8 6z",
-        right: "M54 68h48v16c0 6-4 10-10 10H54V68z",
-        rim: "M26 58h22M62 38h32",
+        face: "M36 12c0-4 4-8 9-8h30c5 0 9 4 9 8v92c0 6-5 10-11 10H47c-6 0-11-4-11-10V12z",
+        wall: "M36 18c0-4 4-8 9-8h30c5 0 9 4 9 8v92c0 6-5 10-11 10H47c-6 0-11-4-11-10V18z",
+        grooves: ["M48 28v68", "M72 28v68"],
+        sheen: { cx: 52, cy: 28, rx: 14, ry: 16 },
       };
-    case "prism":
+    case "slab":
       return {
-        top: "M60 14c4 0 34 18 40 24 3 3 2 7-2 10L64 62c-3 2-5 2-8 0L22 48c-4-3-5-7-2-10C26 32 56 14 60 14z",
-        left: "M20 46v30c0 4 2 7 6 9l30 16V64L26 48c-4-2-6-2-6-2z",
-        right: "M100 46v30c0 4-2 7-6 9L64 101V64l30-16c4-2 6-2 6-2z",
-        rim: "M30 40 60 20l30 20",
+        face: "M10 42c0-6 5-11 12-11h76c7 0 12 5 12 11v36c0 6-5 11-12 11H22c-7 0-12-5-12-11V42z",
+        wall: "M10 48c0-6 5-11 12-11h76c7 0 12 5 12 11v36c0 6-5 11-12 11H22c-7 0-12-5-12-11V48z",
+        grooves: ["M24 60h72", "M24 72h72"],
+        sheen: { cx: 40, cy: 50, rx: 28, ry: 12 },
       };
-    case "capsule":
+    case "pair":
       return {
-        top: "M32 44c0-14 12-24 28-24s28 10 28 24c0 6-4 10-10 10H42c-6 0-10-4-10-10z",
-        left: "M32 50v26c0 12 12 22 28 22V50H32z",
-        right: "M88 50v26c0 12-12 22-28 22V50h28z",
-        rim: "M40 38c6-10 12-14 20-14s14 4 20 14",
+        face: "M10 28c0-6 5-11 11-11h28c6 0 11 5 11 11v64c0 6-5 11-11 11H21c-6 0-11-5-11-11V28zM60 22c0-6 5-11 11-11h28c6 0 11 5 11 11v70c0 6-5 11-11 11H71c-6 0-11-5-11-11V22z",
+        wall: "M10 34c0-6 5-11 11-11h28c6 0 11 5 11 11v64c0 6-5 11-11 11H21c-6 0-11-5-11-11V34zM60 28c0-6 5-11 11-11h28c6 0 11 5 11 11v70c0 6-5 11-11 11H71c-6 0-11-5-11-11V28z",
+        grooves: ["M22 48h26", "M72 44h26"],
+        sheen: { cx: 32, cy: 36, rx: 16, ry: 12 },
       };
-    case "l-block":
+    case "quarter":
       return {
-        top: "M20 34c0-4 3-8 8-8h28c5 0 8 4 8 8v22h28c5 0 8 4 8 8v8c0 4-3 8-8 8H28c-5 0-8-4-8-8V34z",
-        left: "M20 56v28c0 6 4 10 10 10h26V56H20z",
-        right: "M56 64h44v20c0 6-4 10-10 10H56V64z",
-        rim: "M28 32h24M64 62h28",
+        face: "M18 104V52c0-22 16-38 38-38h8c28 0 42 16 42 40v50c0 6-5 10-11 10H29c-6 0-11-4-11-10z",
+        wall: "M18 108V56c0-22 16-38 38-38h8c28 0 42 16 42 40v50c0 6-5 10-11 10H29c-6 0-11-4-11-10z",
+        grooves: ["M30 96c2-30 18-50 44-54", "M30 96c10-20 26-32 46-36"],
+        sheen: { cx: 70, cy: 36, rx: 20, ry: 14 },
+      };
+    case "cylinder":
+      return {
+        face: "M34 28c0-12 12-20 26-20s26 8 26 20v64c0 12-12 20-26 20s-26-8-26-20V28z",
+        wall: "M34 34c0-12 12-20 26-20s26 8 26 20v64c0 12-12 20-26 20s-26-8-26-20V34z",
+        grooves: ["M42 40c6 6 30 6 36 0", "M42 78c6 6 30 6 36 0"],
+        sheen: { cx: 50, cy: 28, rx: 16, ry: 12 },
       };
     case "wedge":
       return {
-        top: "M22 74 58 22c3-4 8-4 12 0l30 24c4 3 3 8-2 11L64 78c-3 2-6 2-9 0L24 80c-4-2-5-4-2-6z",
-        left: "M20 76v12c0 4 2 7 6 9l32 14V80L26 70c-4-1-6 2-6 6z",
-        right: "M100 50v36c0 4-2 7-6 9L62 108V80l32-22c4-2 6-4 6-8z",
-        rim: "M30 70 60 28l28 22",
+        face: "M18 100 54 18c3-6 10-6 13 0l35 82c3 6-2 12-9 12H27c-7 0-12-6-9-12z",
+        wall: "M18 104 54 22c3-6 10-6 13 0l35 82c3 6-2 12-9 12H27c-7 0-12-6-9-12z",
+        grooves: ["M36 86 60 36", "M48 92 68 48"],
+        sheen: { cx: 56, cy: 40, rx: 16, ry: 14 },
       };
-    case "monolith":
+    case "l-block":
       return {
-        top: "M38 16c0-3 3-6 8-6h28c5 0 8 3 10 6l8 12c2 3 0 6-4 6H32c-4 0-6-3-4-6z",
-        left: "M28 34h32v62c0 4-3 6-8 6h-16c-5 0-8-2-8-6V34z",
-        right: "M60 34h32v62c0 4-3 6-8 6H68c-5 0-8-2-8-6V34z",
-        rim: "M44 16h32",
+        face: "M16 22c0-6 5-11 11-11h28c6 0 11 5 11 11v36h32c6 0 11 5 11 11v26c0 6-5 11-11 11H27c-6 0-11-5-11-11V22z",
+        wall: "M16 28c0-6 5-11 11-11h28c6 0 11 5 11 11v36h32c6 0 11 5 11 11v26c0 6-5 11-11 11H27c-6 0-11-5-11-11V28z",
+        grooves: ["M28 40h26", "M28 78h70"],
+        sheen: { cx: 40, cy: 30, rx: 16, ry: 12 },
       };
-    case "double-block":
+    case "capsule":
       return {
-        top: "M16 42c0-4 3-8 8-8h28c5 0 8 4 8 8v8c0 4-3 8-8 8H24c-5 0-8-4-8-8zM64 34c0-4 3-8 8-8h28c5 0 8 4 8 8v8c0 4-3 8-8 8H72c-5 0-8-4-8-8z",
-        left: "M16 54h40v32c0 5-3 8-8 8H24c-5 0-8-3-8-8V54zM64 46h40v40c0 5-3 8-8 8H72c-5 0-8-3-8-8V46z",
-        right: "M56 42h8v52h-8zM104 34h8v60h-8z",
-        rim: "M22 40h28M70 32h28",
+        face: "M28 36c0-14 12-24 32-24s32 10 32 24v28c0 14-12 24-32 24s-32-10-32-24V36z",
+        wall: "M28 42c0-14 12-24 32-24s32 10 32 24v28c0 14-12 24-32 24s-32-10-32-24V42z",
+        grooves: ["M40 52c12-8 28 8 40 0", "M40 68c12-8 28 8 40 0"],
+        sheen: { cx: 46, cy: 40, rx: 22, ry: 12 },
       };
     case "cube":
     default:
       return {
-        top: "M60 16c12 0 36 14 44 22 4 4 4 9-1 13-11 9-31 20-43 22-12-2-32-13-43-22-5-4-5-9-1-13 8-8 32-22 44-22z",
-        left: "M18 48c0 5 2 9 7 13 11 9 25 17 35 20v27c-13-3-30-13-40-23-5-5-7-10-7-16V48z",
-        right: "M102 48c0 5-2 9-7 13-11 9-25 17-35 20v27c13-3 30-13 40-23 5-5 7-10 7-16V48z",
-        rim: "M30 40c9-10 22-18 30-18s21 8 30 18",
+        face: "M16 20c0-8 7-14 16-14h56c9 0 16 6 16 14v72c0 8-7 14-16 14H32c-9 0-16-6-16-14V20z",
+        wall: "M16 26c0-8 7-14 16-14h56c9 0 16 6 16 14v72c0 8-7 14-16 14H32c-9 0-16-6-16-14V26z",
+        grooves: [
+          "M74 94c-6-18-16-34-34-50",
+          "M86 80c-16-12-32-22-52-30",
+          "M92 64c-18-6-36-12-56-14",
+          "M66 96c6-20 8-38 4-58",
+        ],
+        sheen: { cx: 44, cy: 34, rx: 28, ry: 20 },
       };
   }
+}
+
+function Groove({ d, color }: { d: string; color: string }) {
+  return (
+    <g>
+      <path
+        d={d}
+        fill="none"
+        stroke={shadeHex(color, -38)}
+        strokeWidth="7.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.26"
+        transform="translate(-0.9 -0.9)"
+      />
+      <path
+        d={d}
+        fill="none"
+        stroke="rgba(255,252,246,0.7)"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        transform="translate(1.1 1.1)"
+      />
+      <path
+        d={d}
+        fill="none"
+        stroke={shadeHex(color, -14)}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.34"
+      />
+    </g>
+  );
 }
 
 export function BlockShape3D({
   shape,
   color,
   size = 48,
+  width,
+  height,
   building = false,
   shadow = true,
 }: {
   shape: string;
   color: string;
   size?: number;
+  width?: number;
+  height?: number;
   building?: boolean;
   shadow?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
-  const paths = shapePaths(shape);
-  const topHi = shadeHex(color, 52);
-  const top = shadeHex(color, 24);
-  const left = shadeHex(color, -4);
-  const leftDeep = shadeHex(color, -24);
-  const rightDeep = shadeHex(color, -48);
-  const cut = shadeHex(color, -36);
-  const rim = shadeHex(color, 68);
+  const form = formFor(resolveShape(shape));
+  const glaze = color || "#9FDCD5";
+  const hi = shadeHex(glaze, 42);
+  const mid = shadeHex(glaze, 8);
+  const deep = shadeHex(glaze, -26);
+  const wall = shadeHex(glaze, -34);
+  const w = width ?? size;
+  const h = height ?? size;
 
   return (
     <svg
       className={`block-shape${building ? " building" : ""}`}
-      width={size}
-      height={size}
+      width={w}
+      height={h}
       viewBox="0 0 120 120"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={`${uid}-top`} cx="32%" cy="26%" r="74%">
-          <stop offset="0%" stopColor={topHi} />
-          <stop offset="38%" stopColor={top} />
-          <stop offset="100%" stopColor={shadeHex(color, 4)} />
+        <radialGradient id={`${uid}-glaze`} cx="32%" cy="24%" r="78%">
+          <stop offset="0%" stopColor={hi} />
+          <stop offset="36%" stopColor={mid} />
+          <stop offset="74%" stopColor={glaze} />
+          <stop offset="100%" stopColor={deep} />
         </radialGradient>
-        <linearGradient id={`${uid}-left`} x1="0" y1="0" x2="0.9" y2="1">
-          <stop offset="0%" stopColor={shadeHex(color, 8)} />
-          <stop offset="45%" stopColor={left} />
-          <stop offset="100%" stopColor={leftDeep} />
+        <radialGradient id={`${uid}-sheen`} cx="30%" cy="22%" r="48%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.7" />
+          <stop offset="55%" stopColor="#ffffff" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${uid}-bevel`} x1="0.12" y1="0.08" x2="0.92" y2="0.96">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.26" />
+          <stop offset="46%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="100%" stopColor={shadeHex(glaze, -42)} stopOpacity="0.3" />
         </linearGradient>
-        <linearGradient id={`${uid}-right`} x1="0.1" y1="0" x2="0.4" y2="1">
-          <stop offset="0%" stopColor={shadeHex(color, -16)} />
-          <stop offset="100%" stopColor={rightDeep} />
-        </linearGradient>
-        <linearGradient id={`${uid}-rim`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#fffaf2" stopOpacity="0.9" />
-          <stop offset="50%" stopColor={rim} stopOpacity="0.45" />
-          <stop offset="100%" stopColor={rim} stopOpacity="0" />
-        </linearGradient>
-        <filter id={`${uid}-soft`} x="-24%" y="-24%" width="148%" height="148%">
-          <feDropShadow dx="0" dy="1.4" stdDeviation="1.2" floodColor="#3a2a1c" floodOpacity="0.18" />
+        <clipPath id={`${uid}-clip`}>
+          <path d={form.face} />
+        </clipPath>
+        <filter id={`${uid}-soft`} x="-28%" y="-22%" width="156%" height="164%">
+          <feDropShadow dx="0" dy="3.4" stdDeviation="2.5" floodColor="#6a4a2c" floodOpacity="0.2" />
         </filter>
       </defs>
-      {shadow ? <ellipse cx="60" cy="110" rx="36" ry="7" fill="rgba(92, 64, 38, 0.18)" /> : null}
-      <g filter={`url(#${uid}-soft)`}>
-        <path d={paths.left} fill={`url(#${uid}-left)`} />
-        <path d={paths.right} fill={`url(#${uid}-right)`} />
-        <path d={paths.top} fill={`url(#${uid}-top)`} />
-        {paths.extra ? (
-          <path
-            d={paths.extra}
-            fill={shape === "arch" || shape === "bridge" ? cut : rightDeep}
-            opacity={shape === "bridge" ? 0.92 : 1}
+      {shadow ? <ellipse cx="62" cy="114" rx="36" ry="6" fill="rgba(120, 82, 46, 0.16)" /> : null}
+      <g filter={shadow ? `url(#${uid}-soft)` : undefined}>
+        <path d={form.wall} fill={wall} />
+        <path d={form.face} fill={`url(#${uid}-glaze)`} />
+        <g clipPath={`url(#${uid}-clip)`}>
+          <ellipse
+            cx={form.sheen.cx}
+            cy={form.sheen.cy}
+            rx={form.sheen.rx}
+            ry={form.sheen.ry}
+            fill={`url(#${uid}-sheen)`}
           />
-        ) : null}
-        {paths.rim ? (
-          <path d={paths.rim} fill="none" stroke={`url(#${uid}-rim)`} strokeWidth="2.6" strokeLinecap="round" />
-        ) : null}
-        <path d={paths.top} fill="none" stroke="rgba(255,250,242,0.34)" strokeWidth="1.3" />
+          <path d={form.face} fill={`url(#${uid}-bevel)`} />
+          {form.grooves.map((d) => (
+            <Groove key={d} d={d} color={glaze} />
+          ))}
+        </g>
+        <path d={form.face} fill="none" stroke="rgba(255,250,242,0.42)" strokeWidth="1.6" />
       </g>
+    </svg>
+  );
+}
+
+export function CeramicPearl({ size = 14 }: { size?: number }) {
+  const uid = useId().replace(/:/g, "");
+  return (
+    <svg className="ceramic-pearl" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <radialGradient id={`${uid}-pearl`} cx="34%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#fff8ea" />
+          <stop offset="55%" stopColor="#f3d7b0" />
+          <stop offset="100%" stopColor="#d7b184" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="12" cy="20.5" rx="6.5" ry="2" fill="rgba(120, 82, 46, 0.16)" />
+      <circle cx="12" cy="11.5" r="8.2" fill={`url(#${uid}-pearl)`} />
+      <circle cx="9.2" cy="8.6" r="2.4" fill="rgba(255,255,255,0.7)" />
     </svg>
   );
 }

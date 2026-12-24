@@ -35,9 +35,9 @@ export async function PATCH(request: Request) {
     const id = asId(body.id);
     const shape = asString(body.shape ?? "", 24);
     const color = asString(body.color ?? "", 7);
-    if (!id || !shape || !color) return json({ error: "Choose a shape and a color." }, 400);
+    if (!id || !shape || !color) return json({ error: "Choose a shape and a glaze." }, 400);
     const result = await updateActivityLook(ownerKey(viewer), id, shape, color);
-    if (result === "invalid") return json({ error: "Choose a shape and a mineral color." }, 400);
+    if (result === "invalid") return json({ error: "Choose a shape and a ceramic glaze." }, 400);
     if (result === "missing") return json({ error: "That activity could not be found." }, 404);
     return json({ ok: true });
   } catch (error) {

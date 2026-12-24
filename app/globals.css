@@ -1359,16 +1359,18 @@ input, textarea, select { font-size: 16px; }
 }
 .ceramic-tower-piece {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   animation: tower-settle 520ms var(--spring) both;
 }
 .ceramic-tower-piece.on {
-  transform: translateX(-50%) translateY(-8px);
+  transform: translateY(-8px);
   filter: drop-shadow(0 10px 12px rgba(92, 64, 38, 0.2));
+}
+.ceramic-tower-pearl {
+  position: absolute;
+  pointer-events: none;
 }
 .ceramic-tower-empty {
   position: absolute;
@@ -1437,8 +1439,8 @@ input, textarea, select { font-size: 16px; }
 }
 .week-cols .dl.dim { opacity: 0.28; }
 @keyframes tower-settle {
-  from { transform: translateX(-50%) translateY(-22px); opacity: 0; }
-  to { transform: translateX(-50%) translateY(0); opacity: 1; }
+  from { transform: translateY(-22px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ceramic-tower-piece { animation: none; }
@@ -1670,41 +1672,69 @@ button, .tile, .all, .quick-bar, .pill-btn, .cta, .icon-btn, .chip, .durs button
   justify-content: flex-end;
 }
 .day-sculpture { display: flex; flex-direction: column; align-items: center; }
-.day-sculpture-stage {
-  position: relative;
-  margin: 4px auto 0;
+.day-tray {
+  width: 100%;
   max-width: 100%;
+  padding: 10px;
+  border-radius: 22px;
+  background: linear-gradient(#f3eadc, #e6d8c4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 246, 0.9),
+    inset 0 -2px 6px rgba(92, 64, 38, 0.1),
+    0 10px 22px rgba(92, 64, 38, 0.1);
 }
-.day-sculpture-plinth {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 6px;
-  height: 18px;
-  border-radius: 999px;
-  background: radial-gradient(ellipse at center, rgba(92, 64, 38, 0.16), rgba(92, 64, 38, 0));
+.day-tray-well {
+  position: relative;
+  border-radius: 14px;
+  background: #e8dccb;
+  box-shadow:
+    inset 0 3px 8px rgba(92, 64, 38, 0.16),
+    inset 0 -1px 0 rgba(255, 252, 246, 0.45);
+}
+.day-tray-empty {
+  display: grid;
+  grid-template-columns: repeat(2, 72px);
+  gap: 8px;
+  justify-content: center;
+  padding: 28px 16px;
+}
+.day-tray-slot {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  background: rgba(255, 250, 242, 0.28);
+  box-shadow: inset 0 2px 5px rgba(92, 64, 38, 0.12);
+}
+.day-tray-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 10px;
 }
 .day-sculpture-piece {
-  position: absolute;
+  position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 0;
+  min-height: 68px;
+  padding: 1px;
   background: transparent;
-  filter: drop-shadow(0 8px 10px rgba(92, 64, 38, 0.12));
+  filter: drop-shadow(0 5px 7px rgba(92, 64, 38, 0.14));
 }
+.day-sculpture-piece.span-2 { grid-column: span 2; min-height: 58px; }
+.day-tray-grid { grid-auto-flow: dense; }
+.day-sculpture-piece .block-shape { width: 100%; height: auto; }
+.day-sculpture-piece.on { transform: translateY(-4px); }
 .day-sculpture-piece.on { filter: drop-shadow(0 10px 14px rgba(92, 64, 38, 0.22)); }
 .day-sculpture-piece.settling { animation: block-settle 720ms var(--spring) both; }
-.day-sculpture-ao {
+.day-sculpture-pearl {
   position: absolute;
-  left: 18%;
-  right: 10%;
-  bottom: 8%;
-  height: 16%;
-  border-radius: 50%;
-  background: rgba(58, 42, 28, 0.16);
-  filter: blur(5px);
+  left: -7px;
+  top: -7px;
+  z-index: 30;
   pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(92, 64, 38, 0.18));
 }
 .day-sculpture-empty {
   display: flex;
@@ -1800,7 +1830,7 @@ button, .tile, .all, .quick-bar, .pill-btn, .cta, .icon-btn, .chip, .durs button
   gap: 8px;
 }
 .shape-pick {
-  height: 52px;
+  height: 58px;
   border-radius: 12px;
   border: 1px solid var(--hairline);
   background: #fff;
@@ -1855,9 +1885,10 @@ button, .tile, .all, .quick-bar, .pill-btn, .cta, .icon-btn, .chip, .durs button
   box-shadow: var(--shadow);
 }
 .manifesto-mark {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 56px);
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
   margin-bottom: 22px;
 }
 .manifesto-page h1 {

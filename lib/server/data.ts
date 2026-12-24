@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ACTIVITIES, DEFAULT_PIN_SLUGS } from "../catalog";
-import { isBlockShape, isMineralColor } from "../shapes";
+import { isBlockShape, isMineralColor, resolveShape } from "../shapes";
 import { dayKey, startOfWeek } from "../time";
 import type { Activity, AppState, Block, CategoryId, Timer } from "../types";
 import type { AuthUser } from "./auth";
@@ -74,7 +74,7 @@ function mapActivity(row: ActivityRow): Activity {
     category: categoryOf(row.category),
     icon: row.icon,
     shape: row.shape || "cube",
-    color: row.color || "#C4785A",
+    color: row.color || "#9FDCD5",
     custom: Boolean(row.custom),
     archived: Boolean(row.archived),
   };
@@ -90,7 +90,7 @@ function mapBlock(row: BlockRow): Block {
     category: categoryOf(row.category),
     icon: row.icon,
     shape: row.shape || "cube",
-    color: row.color || "#C4785A",
+    color: row.color || "#9FDCD5",
     startedAt: iso(row.started_at),
     endedAt: iso(row.ended_at),
     pauseMs: Number(row.pause_ms) || 0,
@@ -109,7 +109,7 @@ function mapTimer(row: TimerRow): Timer {
     category: categoryOf(row.category),
     icon: row.icon,
     shape: row.shape || "cube",
-    color: row.color || "#C4785A",
+    color: row.color || "#9FDCD5",
     startedAt: iso(row.started_at),
     accumulatedPauseMs: Number(row.accumulated_pause_ms) || 0,
     pausedAt: row.paused_at ? iso(row.paused_at) : null,
@@ -525,7 +525,7 @@ export async function addActivity(
   const shortName = name.length > 22 ? `${name.slice(0, 21).trim()}…` : name;
   await sql(
     `insert into activities (id, owner, user_id, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
-     values ($1, $2, $2, null, $3, $4, $5, 'custom', 'cube', '#C4785A', true, false, 1000)`,
+     values ($1, $2, $2, null, $3, $4, $5, 'custom', 'cube', '#9FDCD5', true, false, 1000)`,
     [randomUUID(), owner, name, shortName, category],
   );
   return "created";
@@ -540,7 +540,7 @@ export async function updateActivityLook(
   if (!isBlockShape(shape) || !isMineralColor(color)) return "invalid";
   const updated = await sql(
     `update activities set shape = $3, color = $4 where owner = $1 and id = $2 and archived = false returning id`,
-    [owner, activityId, shape, color],
+    [owner, activityId, resolveShape(shape), color],
   );
   return updated.length > 0 ? "updated" : "missing";
 }

@@ -61,7 +61,7 @@ export function EditBlockSheet({
           {selected ? (
             <>
               <div className="lbl">
-                <div className="a">Shape & color</div>
+                <div className="a">Shape & glaze</div>
                 <div className="b">This Good Block</div>
               </div>
               <ShapeCustomizer

@@ -8,10 +8,10 @@ export const CATEGORIES: {
   tint: string;
   ink: string;
 }[] = [
-  { id: "body", name: "Body & reset", short: "Body", color: "#7EB8D4", tint: "#D5EAF3", ink: "#2F6A82" },
-  { id: "people", name: "People & community", short: "People", color: "#E8A090", tint: "#F6D8D0", ink: "#A84E42" },
-  { id: "craft", name: "Craft & mind", short: "Craft", color: "#7EBEA4", tint: "#D4EBDF", ink: "#2C6B52" },
-  { id: "wealth", name: "Wealth & generosity", short: "Wealth", color: "#B4A4D8", tint: "#E6DFF4", ink: "#5A4A96" },
+  { id: "body", name: "Body & reset", short: "Body", color: "#9FDCD5", tint: "#D7F1EE", ink: "#2F6A82" },
+  { id: "people", name: "People & community", short: "People", color: "#FC9F7E", tint: "#F8D8CC", ink: "#A84E42" },
+  { id: "craft", name: "Craft & mind", short: "Craft", color: "#7FD3B9", tint: "#D5F0E6", ink: "#2C6B52" },
+  { id: "wealth", name: "Wealth & generosity", short: "Wealth", color: "#C1B1D8", tint: "#E8E1F2", ink: "#5A4A96" },
 ];
 
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<
@@ -31,33 +31,33 @@ export type DefaultActivity = {
 };
 
 export const DEFAULT_ACTIVITIES: DefaultActivity[] = [
-  { slug: "read", name: "Read or listen to a book", shortName: "Read / Listen", category: "craft", icon: "book", shape: "arch", color: "#7EBEA4", defaultMinutes: 30 },
-  { slug: "call-friend", name: "Call a friend", shortName: "Call a friend", category: "people", icon: "call", shape: "capsule", color: "#E8A090", defaultMinutes: 30 },
-  { slug: "parents", name: "Call mom and dad", shortName: "Call parents", category: "people", icon: "parents", shape: "double-block", color: "#C4785A", defaultMinutes: 30 },
+  { slug: "read", name: "Read or listen to a book", shortName: "Read / Listen", category: "craft", icon: "book", shape: "arch", color: "#7FD3B9", defaultMinutes: 30 },
+  { slug: "call-friend", name: "Call a friend", shortName: "Call a friend", category: "people", icon: "call", shape: "capsule", color: "#FC9F7E", defaultMinutes: 30 },
+  { slug: "parents", name: "Call mom and dad", shortName: "Call parents", category: "people", icon: "parents", shape: "pair", color: "#D4896E", defaultMinutes: 30 },
   {
     slug: "creative-project",
     name: "Chip away at a creative project",
     shortName: "Creative Project",
     category: "craft",
     icon: "project",
-    shape: "prism",
-    color: "#D4A054",
+    shape: "wedge",
+    color: "#E8C98A",
     defaultMinutes: 45,
   },
-  { slug: "sauna", name: "Sauna", shortName: "Sauna", category: "body", icon: "sauna", shape: "dome", color: "#C9896A", defaultMinutes: 25 },
-  { slug: "workout", name: "Workout", shortName: "Workout", category: "body", icon: "workout", shape: "cube", color: "#7EB8D4", defaultMinutes: 45 },
-  { slug: "walk", name: "Go for a walk", shortName: "Walk", category: "body", icon: "walk", shape: "step", color: "#5E8F72", defaultMinutes: 40 },
-  { slug: "healthy", name: "Eat something healthy", shortName: "Eat healthy", category: "body", icon: "food", shape: "cylinder", color: "#6AA8A4", defaultMinutes: 30 },
-  { slug: "invest", name: "Buy long-term investments", shortName: "Invest", category: "wealth", icon: "invest", shape: "monolith", color: "#9A86B8", defaultMinutes: 20 },
-  { slug: "content", name: "Create original content", shortName: "Create content", category: "craft", icon: "content", shape: "wedge", color: "#D4A054", defaultMinutes: 45 },
-  { slug: "smoothie", name: "Eat a smoothie", shortName: "Smoothie", category: "body", icon: "smoothie", shape: "capsule", color: "#6AA8A4", defaultMinutes: 15 },
-  { slug: "guitar", name: "Practice guitar", shortName: "Practice Guitar", category: "craft", icon: "guitar", shape: "bridge", color: "#6B5344", defaultMinutes: 20 },
-  { slug: "unplug", name: "Unplug from my phone", shortName: "Unplug", category: "body", icon: "unplug", shape: "l-block", color: "#5C564E", defaultMinutes: 45 },
-  { slug: "text-friend", name: "Text a friend", shortName: "Text a friend", category: "people", icon: "text", shape: "cube", color: "#E8A090", defaultMinutes: 10 },
-  { slug: "whatsapp-add", name: "Add someone to WhatsApp", shortName: "Add on WhatsApp", category: "people", icon: "whatsapp-add", shape: "step", color: "#D8C4A0", defaultMinutes: 10 },
-  { slug: "whatsapp-post", name: "Post to WhatsApp community", shortName: "WhatsApp post", category: "people", icon: "whatsapp-post", shape: "arch", color: "#9A86B8", defaultMinutes: 10 },
-  { slug: "donate", name: "Donate money", shortName: "Donate", category: "wealth", icon: "donate", shape: "dome", color: "#5E8F72", defaultMinutes: 10 },
-  { slug: "date", name: "Plan a date", shortName: "Plan a date", category: "people", icon: "date", shape: "double-block", color: "#C4785A", defaultMinutes: 30 },
+  { slug: "sauna", name: "Sauna", shortName: "Sauna", category: "body", icon: "sauna", shape: "dome", color: "#D4896E", defaultMinutes: 25 },
+  { slug: "workout", name: "Workout", shortName: "Workout", category: "body", icon: "workout", shape: "cube", color: "#9FDCD5", defaultMinutes: 45 },
+  { slug: "walk", name: "Go for a walk", shortName: "Walk", category: "body", icon: "walk", shape: "steps", color: "#7FD3B9", defaultMinutes: 40 },
+  { slug: "healthy", name: "Eat something healthy", shortName: "Eat healthy", category: "body", icon: "food", shape: "cylinder", color: "#B7D4C4", defaultMinutes: 30 },
+  { slug: "invest", name: "Buy long-term investments", shortName: "Invest", category: "wealth", icon: "invest", shape: "pillar", color: "#C1B1D8", defaultMinutes: 20 },
+  { slug: "content", name: "Create original content", shortName: "Create content", category: "craft", icon: "content", shape: "quarter", color: "#E8C98A", defaultMinutes: 45 },
+  { slug: "smoothie", name: "Eat a smoothie", shortName: "Smoothie", category: "body", icon: "smoothie", shape: "capsule", color: "#B7D4C4", defaultMinutes: 15 },
+  { slug: "guitar", name: "Practice guitar", shortName: "Practice Guitar", category: "craft", icon: "guitar", shape: "slab", color: "#D4896E", defaultMinutes: 20 },
+  { slug: "unplug", name: "Unplug from my phone", shortName: "Unplug", category: "body", icon: "unplug", shape: "l-block", color: "#A8B4D8", defaultMinutes: 45 },
+  { slug: "text-friend", name: "Text a friend", shortName: "Text a friend", category: "people", icon: "text", shape: "cube", color: "#E8B0B4", defaultMinutes: 10 },
+  { slug: "whatsapp-add", name: "Add someone to WhatsApp", shortName: "Add on WhatsApp", category: "people", icon: "whatsapp-add", shape: "steps", color: "#E4D2B0", defaultMinutes: 10 },
+  { slug: "whatsapp-post", name: "Post to WhatsApp community", shortName: "WhatsApp post", category: "people", icon: "whatsapp-post", shape: "arch", color: "#C1B1D8", defaultMinutes: 10 },
+  { slug: "donate", name: "Donate money", shortName: "Donate", category: "wealth", icon: "donate", shape: "dome", color: "#7FD3B9", defaultMinutes: 10 },
+  { slug: "date", name: "Plan a date", shortName: "Plan a date", category: "people", icon: "date", shape: "pair", color: "#FC9F7E", defaultMinutes: 30 },
 ];
 
 export const DEFAULT_BY_SLUG = Object.fromEntries(DEFAULT_ACTIVITIES.map((activity) => [activity.slug, activity])) as Record<
@@ -72,7 +72,7 @@ export function defaultMinutesFor(slug: string | null | undefined): number {
 
 export function defaultLookFor(slug: string | null | undefined): { shape: string; color: string } {
   const found = slug ? DEFAULT_BY_SLUG[slug] : null;
-  return { shape: found?.shape ?? "cube", color: found?.color ?? "#C4785A" };
+  return { shape: found?.shape ?? "cube", color: found?.color ?? "#9FDCD5" };
 }
 
 export function targetFromMinutes(minutes: number): 30 | 45 | 60 | null {

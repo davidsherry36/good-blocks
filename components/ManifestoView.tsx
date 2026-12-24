@@ -12,10 +12,10 @@ export function ManifestoView({ onBack }: { onBack: () => void }) {
       </div>
       <article className="manifesto-page">
         <div className="manifesto-mark">
-          <BlockShape3D shape="cube" color="#7EB8D4" size={56} />
-          <BlockShape3D shape="arch" color="#E8A090" size={56} />
-          <BlockShape3D shape="dome" color="#7EBEA4" size={56} />
-          <BlockShape3D shape="prism" color="#9A86B8" size={56} />
+          <BlockShape3D shape="cube" color="#9FDCD5" size={56} />
+          <BlockShape3D shape="cube" color="#FC9F7E" size={56} />
+          <BlockShape3D shape="cube" color="#7FD3B9" size={56} />
+          <BlockShape3D shape="cube" color="#C1B1D8" size={56} />
         </div>
         <h1>Good Blocks</h1>
         <p className="manifesto-sub">Time blocking for life.</p>
