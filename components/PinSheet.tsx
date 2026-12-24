@@ -55,8 +55,8 @@ export function PinSheet({
             if (items.length === 0) return null;
             return (
               <div className="menu-card" key={category.id} style={{ marginTop: 10 }}>
-                <div className="gh" style={{ color: category.color, display: "flex", gap: 7, alignItems: "center", fontWeight: 800, fontSize: 12, marginBottom: 6 }}>
-                  <i style={{ width: 9, height: 9, borderRadius: 50, background: category.color, display: "block" }} />
+                <div className="gh" style={{ color: category.ink, display: "flex", gap: 7, alignItems: "center", fontWeight: 500, fontSize: 13, marginBottom: 6 }}>
+                  <i style={{ width: 10, height: 10, borderRadius: 50, background: category.color, display: "block", boxShadow: "inset 1px 1px 0 rgba(255,255,255,0.45)" }} />
                   {category.name}
                 </div>
                 {items.map((activity) => {
@@ -64,7 +64,7 @@ export function PinSheet({
                   const color = CATEGORY_BY_ID[activity.category];
                   return (
                     <div className="pin-row" key={activity.id}>
-                      <span className="pin-ic" style={{ background: color.color }}>
+                      <span className="pin-ic" style={{ background: color.tint, color: color.color }}>
                         <ActivityIcon name={activity.icon} size={16} />
                       </span>
                       <span className="grow">

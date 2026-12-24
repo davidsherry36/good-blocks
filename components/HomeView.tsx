@@ -79,7 +79,7 @@ export function HomeView({
 
       <div className="today">
         <div>
-          <div className="l1">{formatBannerDate(today)} · Today</div>
+          <div className="l1">{formatBannerDate(today)} · <em>Today</em></div>
           <div className="l2">
             {todayBlocks.length === 0
               ? "Ready for a good block"
@@ -110,7 +110,7 @@ export function HomeView({
       ) : null}
 
       <div className="sec">
-        <div className="h">{pinned.length > 0 ? `Your ${pinned.length} pinned` : "Your pinned"}</div>
+        <div className="h"><em>Pinned</em>{pinned.length > 0 ? ` · ${pinned.length}` : ""}</div>
         <button className="e" type="button" onClick={onEditPins}>
           Good Blocks
         </button>
@@ -130,15 +130,19 @@ export function HomeView({
               .filter((block) => sameDay(new Date(block.startedAt), today))
               .reduce((sum, block) => sum + blockDurationMs(block), 0);
             return (
-              <div className="tile" key={activity.id} style={{ background: color.color }}>
-                <div className="wm">
+              <div
+                className={`tile${running ? " running" : ""}`}
+                key={activity.id}
+                style={{ background: color.tint, ["--tile" as string]: color.color, ["--tile-ink" as string]: color.ink }}
+              >
+                <div className="wm" style={{ color: color.color }}>
                   <ActivityIcon name={activity.icon} size={92} />
                 </div>
                 <div className="top">
-                  <div className="ic">
+                  <div className="ic" style={{ background: "#fff", color: color.color }}>
                     <ActivityIcon name={activity.icon} size={20} />
                   </div>
-                  <div className="nm">{activity.shortName}</div>
+                  <div className="nm" style={{ color: color.ink }}>{activity.shortName}</div>
                 </div>
                 <div className="last">
                   {tileLastLabel({
@@ -164,7 +168,7 @@ export function HomeView({
                   <button
                     className="st"
                     type="button"
-                    style={{ color: color.color }}
+                    style={{ background: color.ink, color: "#fff" }}
                     onClick={() => onStart(activity)}
                   >
                     <PlayIcon />
@@ -234,8 +238,16 @@ function LiveCard({
   }, [intention]);
 
   return (
-    <div className="live" id="live-timer" style={{ background: color.color }}>
-      <div className="wm">
+    <div
+      className="live"
+      id="live-timer"
+      style={{
+        ["--wash" as string]: color.tint,
+        ["--pigment" as string]: color.color,
+        ["--pigment-ink" as string]: color.ink,
+      }}
+    >
+      <div className="wm" style={{ color: color.color }}>
         <ActivityIcon name={timer.icon} size={150} />
       </div>
       <div className="live-start">
@@ -247,7 +259,7 @@ function LiveCard({
         />
       </div>
       <div className="row1">
-        <div className="circ">
+        <div className="circ" style={{ background: color.tint, color: color.color }}>
           <ActivityIcon name={timer.icon} size={28} />
         </div>
         <div>
@@ -298,12 +310,12 @@ function LiveCard({
           </button>
         ) : (
           <button className="pause" type="button" onClick={onPause}>
-            <PauseIcon color="#fff" />
+            <PauseIcon color="currentColor" />
             Pause
           </button>
         )}
-        <button className="stop" type="button" style={{ color: color.ink }} onClick={onStop}>
-          <StopIcon color={color.ink} />
+        <button className="stop" type="button" onClick={onStop}>
+          <StopIcon color="#fff" />
           Stop & Save
         </button>
       </div>

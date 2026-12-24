@@ -39,7 +39,7 @@ await png(192, "public/icons/icon-192.png");
 await png(512, "public/icons/icon-512.png");
 await sharp(svg)
   .resize(360, 360)
-  .extend({ top: 76, bottom: 76, left: 76, right: 76, background: "#2C3330" })
+  .extend({ top: 76, bottom: 76, left: 76, right: 76, background: "#FAF6EE" })
   .png()
   .toFile("public/icons/icon-512-maskable.png");
 await png(64, "app/icon.png");

@@ -34,7 +34,13 @@ export function LogView({ blocks, onEdit }: { blocks: Block[]; onEdit: (block: B
               <div className="log-card">
                 {items.map((block) => (
                   <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
-                    <span className="log-ic" style={{ background: CATEGORY_BY_ID[block.category].color }}>
+                    <span
+                      className="log-ic"
+                      style={{
+                        background: CATEGORY_BY_ID[block.category].tint,
+                        color: CATEGORY_BY_ID[block.category].color,
+                      }}
+                    >
                       <ActivityIcon name={block.icon} size={18} />
                     </span>
                     <span className="log-main">

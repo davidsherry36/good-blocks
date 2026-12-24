@@ -8,10 +8,10 @@ export const CATEGORIES: {
   tint: string;
   ink: string;
 }[] = [
-  { id: "body", name: "Body & reset", short: "Body", color: "#0EA5C6", tint: "#E2F6FA", ink: "#0B7F99" },
-  { id: "people", name: "People & community", short: "People", color: "#EF6347", tint: "#FDECE8", ink: "#C44730" },
-  { id: "craft", name: "Craft & mind", short: "Craft", color: "#E09F1F", tint: "#FEF6DC", ink: "#B07A10" },
-  { id: "wealth", name: "Wealth & generosity", short: "Wealth", color: "#7A5AF8", tint: "#F1EDFF", ink: "#5B3FD1" },
+  { id: "body", name: "Body & reset", short: "Body", color: "#6BA8D6", tint: "#E7F2FA", ink: "#3D7EAE" },
+  { id: "people", name: "People & community", short: "People", color: "#E08A78", tint: "#FBECEA", ink: "#C26554" },
+  { id: "craft", name: "Craft & mind", short: "Craft", color: "#E0B84A", tint: "#FBF3D8", ink: "#A67F22" },
+  { id: "wealth", name: "Wealth & generosity", short: "Wealth", color: "#9B8AD4", tint: "#F0ECFA", ink: "#6F5EAE" },
 ];
 
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<

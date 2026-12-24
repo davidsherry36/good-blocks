@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_BY_ID } from "@/lib/catalog";
 import { speechSupported, startDictation } from "@/lib/dictate";
 import { parseLogPhrase } from "@/lib/parse-log";
@@ -23,8 +23,15 @@ export function QuickLog({
   const [startedAt, setStartedAt] = useState<Date | null>(null);
   const [endedAt, setEndedAt] = useState<Date | null>(null);
   const [activityId, setActivityId] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const parsed = useMemo(() => (text.trim() ? parseLogPhrase(text, activities) : null), [text, activities]);
+
+  useEffect(() => {
+    const node = input.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = `${Math.min(72, node.scrollHeight)}px`;
+  }, [text]);
   const selectedId = activityId ?? parsed?.activityId ?? null;
   const activity = activities.find((item) => item.id === selectedId) ?? null;
   const start = startedAt ?? parsed?.startedAt ?? null;
@@ -42,8 +49,9 @@ export function QuickLog({
   return (
     <div className="quick-log">
       <div className="quick-bar">
-        <input
+        <textarea
           ref={input}
+          rows={1}
           value={text}
           placeholder="Quick log a block, or tap the mic"
           aria-label="Quick log"
@@ -71,7 +79,7 @@ export function QuickLog({
           {activity && color && start && end ? (
             <>
               <div className="quick-match">
-                <span className="log-ic" style={{ background: color.color }}>
+                <span className="log-ic" style={{ background: color.tint, color: color.color }}>
                   <ActivityIcon name={activity.icon} size={18} />
                 </span>
                 <span>

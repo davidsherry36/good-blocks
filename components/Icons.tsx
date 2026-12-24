@@ -171,11 +171,15 @@ export function ActivityIcon({ name, size = 22, className }: IconProps & { name:
 export function BrandMark({ size = 28, className }: IconProps) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill="#2C3330" />
-      <rect x="10" y="10" width="20" height="20" rx="6" fill="#0EA5C6" />
-      <rect x="34" y="10" width="20" height="20" rx="6" fill="#EF6347" />
-      <rect x="10" y="34" width="20" height="20" rx="6" fill="#E09F1F" />
-      <rect x="34" y="34" width="20" height="20" rx="6" fill="#7A5AF8" />
+      <rect width="64" height="64" rx="16" fill="#FAF6EE" />
+      <circle cx="22" cy="22" r="12.2" fill="#6BA8D6" />
+      <circle cx="42" cy="22" r="12.2" fill="#E08A78" />
+      <circle cx="22" cy="42" r="12.2" fill="#E0B84A" />
+      <circle cx="42" cy="42" r="12.2" fill="#9B8AD4" />
+      <circle cx="18.2" cy="18.4" r="3.1" fill="#ffffff" opacity="0.42" />
+      <circle cx="38.2" cy="18.4" r="3.1" fill="#ffffff" opacity="0.42" />
+      <circle cx="18.2" cy="38.4" r="3.1" fill="#ffffff" opacity="0.42" />
+      <circle cx="38.2" cy="38.4" r="3.1" fill="#ffffff" opacity="0.42" />
     </svg>
   );
 }
@@ -193,10 +197,10 @@ export function HomeIcon({ size = 24 }: IconProps) {
   return (
     <Svg size={size}>
       <Fill d="M4.4 4.4h6.4v6.4H4.4zM13.2 4.4h6.4v6.4h-6.4zM4.4 13.2h6.4v6.4H4.4zM13.2 13.2h6.4v6.4h-6.4z" />
-      <rect x="4.2" y="4.2" width="6.6" height="6.6" rx="1.8" />
-      <rect x="13.2" y="4.2" width="6.6" height="6.6" rx="1.8" />
-      <rect x="4.2" y="13.2" width="6.6" height="6.6" rx="1.8" />
-      <rect x="13.2" y="13.2" width="6.6" height="6.6" rx="1.8" />
+      <circle cx="8" cy="8" r="3.1" />
+      <circle cx="16" cy="8" r="3.1" />
+      <circle cx="8" cy="16" r="3.1" />
+      <circle cx="16" cy="16" r="3.1" />
     </Svg>
   );
 }

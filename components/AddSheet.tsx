@@ -35,7 +35,7 @@ export function AddSheet({
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
   const selected = activities.find((activity) => activity.id === activityId) ?? null;
-  const accent = selected ? CATEGORY_BY_ID[selected.category].color : "#E09F1F";
+  const accent = selected ? CATEGORY_BY_ID[selected.category].color : "#8FBF6A";
   const visibleCount = activities.filter((activity) => !activity.archived).length;
   const valid = endedAt.getTime() > startedAt.getTime();
 

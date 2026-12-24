@@ -1,11 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Good Blocks">
-  <rect width="64" height="64" rx="16" fill="#2C3330"/>
-  <rect x="10" y="10" width="20" height="20" rx="6" fill="#0EA5C6"/>
-  <rect x="34" y="10" width="20" height="20" rx="6" fill="#EF6347"/>
-  <rect x="10" y="34" width="20" height="20" rx="6" fill="#E09F1F"/>
-  <rect x="34" y="34" width="20" height="20" rx="6" fill="#7A5AF8"/>
-  <rect x="12.5" y="12.2" width="10" height="3.2" rx="1.6" fill="#ffffff" opacity="0.28"/>
-  <rect x="36.5" y="12.2" width="10" height="3.2" rx="1.6" fill="#ffffff" opacity="0.28"/>
-  <rect x="12.5" y="36.2" width="10" height="3.2" rx="1.6" fill="#ffffff" opacity="0.28"/>
-  <rect x="36.5" y="36.2" width="10" height="3.2" rx="1.6" fill="#ffffff" opacity="0.28"/>
+  <defs>
+    <radialGradient id="petal" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#D7ECF8"/>
+      <stop offset="55%" stop-color="#6BA8D6"/>
+      <stop offset="100%" stop-color="#4E8FBE"/>
+    </radialGradient>
+    <radialGradient id="sunset" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#F8D5CC"/>
+      <stop offset="55%" stop-color="#E08A78"/>
+      <stop offset="100%" stop-color="#C86E5C"/>
+    </radialGradient>
+    <radialGradient id="butter" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#F8E7B0"/>
+      <stop offset="55%" stop-color="#E0B84A"/>
+      <stop offset="100%" stop-color="#C49A32"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#E4DCF6"/>
+      <stop offset="55%" stop-color="#9B8AD4"/>
+      <stop offset="100%" stop-color="#7C6BB8"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#FAF6EE"/>
+  <circle cx="22" cy="22" r="12.2" fill="url(#petal)"/>
+  <circle cx="42" cy="22" r="12.2" fill="url(#sunset)"/>
+  <circle cx="22" cy="42" r="12.2" fill="url(#butter)"/>
+  <circle cx="42" cy="42" r="12.2" fill="url(#iris)"/>
+  <circle cx="18.2" cy="18.4" r="3.1" fill="#ffffff" opacity="0.42"/>
+  <circle cx="38.2" cy="18.4" r="3.1" fill="#ffffff" opacity="0.42"/>
+  <circle cx="18.2" cy="38.4" r="3.1" fill="#ffffff" opacity="0.42"/>
+  <circle cx="38.2" cy="38.4" r="3.1" fill="#ffffff" opacity="0.42"/>
 </svg>

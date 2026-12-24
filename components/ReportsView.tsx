@@ -527,7 +527,13 @@ function DayView({
             .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
             .map((block) => (
               <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
-                <span className="log-ic" style={{ background: CATEGORY_BY_ID[block.category].color }}>
+                <span
+                  className="log-ic"
+                  style={{
+                    background: CATEGORY_BY_ID[block.category].tint,
+                    color: CATEGORY_BY_ID[block.category].color,
+                  }}
+                >
                   <ActivityIcon name={block.icon} size={18} />
                 </span>
                 <span className="log-main">
@@ -593,7 +599,13 @@ function ListView({
         <div className="log-card">
           {shown.map((block) => (
             <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
-              <span className="log-ic" style={{ background: CATEGORY_BY_ID[block.category].color }}>
+              <span
+                className="log-ic"
+                style={{
+                  background: CATEGORY_BY_ID[block.category].tint,
+                  color: CATEGORY_BY_ID[block.category].color,
+                }}
+              >
                 <ActivityIcon name={block.icon} size={18} />
               </span>
               <span className="log-main">
