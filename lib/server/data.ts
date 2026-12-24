@@ -1,0 +1,386 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { DEFAULT_ACTIVITIES, DEFAULT_PIN_SLUGS } from "../catalog";
+import type { Activity, AppState, Block, CategoryId, Timer } from "../types";
+import { sql, withTransaction, type QueryFn } from "./db";
+
+const CATEGORIES = new Set(["body", "people", "craft", "wealth"]);
+
+type ActivityRow = {
+  id: string;
+  slug: string | null;
+  name: string;
+  short_name: string;
+  category: string;
+  icon: string;
+  custom: boolean;
+  archived: boolean;
+};
+
+type BlockRow = {
+  id: string;
+  activity_id: string;
+  name: string;
+  short_name: string;
+  category: string;
+  icon: string;
+  started_at: Date | string;
+  ended_at: Date | string;
+  pause_ms: number;
+  intention: string;
+  target_minutes: number | null;
+  source: string;
+};
+
+type TimerRow = {
+  activity_id: string;
+  name: string;
+  short_name: string;
+  category: string;
+  icon: string;
+  started_at: Date | string;
+  accumulated_pause_ms: number;
+  paused_at: Date | string | null;
+  target_minutes: number | null;
+  intention: string;
+};
+
+function iso(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function categoryOf(value: string): CategoryId {
+  return CATEGORIES.has(value) ? (value as CategoryId) : "craft";
+}
+
+function mapActivity(row: ActivityRow): Activity {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    shortName: row.short_name,
+    category: categoryOf(row.category),
+    icon: row.icon,
+    custom: Boolean(row.custom),
+    archived: Boolean(row.archived),
+  };
+}
+
+function mapBlock(row: BlockRow): Block {
+  return {
+    id: row.id,
+    activityId: row.activity_id,
+    activityName: row.name,
+    shortName: row.short_name,
+    category: categoryOf(row.category),
+    icon: row.icon,
+    startedAt: iso(row.started_at),
+    endedAt: iso(row.ended_at),
+    pauseMs: Number(row.pause_ms) || 0,
+    intention: row.intention ?? "",
+    targetMinutes: row.target_minutes == null ? null : Number(row.target_minutes),
+    source: row.source,
+  };
+}
+
+function mapTimer(row: TimerRow): Timer {
+  return {
+    activityId: row.activity_id,
+    activityName: row.name,
+    shortName: row.short_name,
+    category: categoryOf(row.category),
+    icon: row.icon,
+    startedAt: iso(row.started_at),
+    accumulatedPauseMs: Number(row.accumulated_pause_ms) || 0,
+    pausedAt: row.paused_at ? iso(row.paused_at) : null,
+    targetMinutes: row.target_minutes == null ? null : Number(row.target_minutes),
+    intention: row.intention ?? "",
+  };
+}
+
+export async function ensureSeed(owner: string): Promise<void> {
+  const existing = await sql<{ owner: string }>("select owner from profiles where owner = $1", [owner]);
+  if (existing.length > 0) return;
+
+  await withTransaction(async (query) => {
+    const claimed = await query<{ owner: string }>(
+      "insert into profiles (owner) values ($1) on conflict do nothing returning owner",
+      [owner],
+    );
+    if (claimed.length === 0) return;
+
+    for (const [index, activity] of DEFAULT_ACTIVITIES.entries()) {
+      await query(
+        `insert into activities (id, owner, slug, name, short_name, category, icon, custom, archived, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, false, false, $8)
+         on conflict do nothing`,
+        [randomUUID(), owner, activity.slug, activity.name, activity.shortName, activity.category, activity.icon, index],
+      );
+    }
+
+    for (const [index, slug] of DEFAULT_PIN_SLUGS.entries()) {
+      await query(
+        `insert into pins (owner, activity_id, position)
+         select $1, id, $3 from activities where owner = $1 and slug = $2
+         on conflict do nothing`,
+        [owner, slug, index],
+      );
+    }
+  });
+}
+
+export async function loadState(owner: string, viewerName: string, initial: string): Promise<AppState> {
+  await ensureSeed(owner);
+  const activities = await sql<ActivityRow>(
+    `select id, slug, name, short_name, category, icon, custom, archived
+     from activities where owner = $1
+     order by sort_order, name`,
+    [owner],
+  );
+  const pins = await sql<{ activity_id: string }>(
+    "select activity_id from pins where owner = $1 order by position, activity_id",
+    [owner],
+  );
+  const blocks = await sql<BlockRow>(
+    `select b.id, b.activity_id, a.name, a.short_name, a.category, a.icon,
+            b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source
+     from blocks b
+     join activities a on a.id = b.activity_id
+     where b.owner = $1
+     order by b.started_at desc
+     limit 5000`,
+    [owner],
+  );
+  const timers = await sql<TimerRow>(
+    `select t.activity_id, a.name, a.short_name, a.category, a.icon,
+            t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention
+     from active_timers t
+     join activities a on a.id = t.activity_id
+     where t.owner = $1`,
+    [owner],
+  );
+  const mappedBlocks = blocks.map(mapBlock);
+  return {
+    viewer: { name: viewerName, initial },
+    activities: activities.map(mapActivity),
+    pins: pins.map((row) => row.activity_id),
+    blocks: mappedBlocks,
+    timer: timers[0] ? mapTimer(timers[0]) : null,
+    hasDemo: mappedBlocks.some((block) => block.source === "demo"),
+  };
+}
+
+async function ownedActivity(query: QueryFn, owner: string, activityId: string, allowArchived = false) {
+  const rows = await query<ActivityRow>(
+    `select id, slug, name, short_name, category, icon, custom, archived
+     from activities where owner = $1 and id = $2`,
+    [owner, activityId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  if (!allowArchived && row.archived) return null;
+  return mapActivity(row);
+}
+
+export async function startTimer(
+  owner: string,
+  activityId: string,
+  targetMinutes: number | null,
+  intention: string,
+): Promise<"started" | "missing" | "busy"> {
+  return withTransaction(async (query) => {
+    const activity = await ownedActivity(query, owner, activityId);
+    if (!activity) return "missing";
+    const existing = await query("select owner from active_timers where owner = $1", [owner]);
+    if (existing.length > 0) return "busy";
+    await query(
+      `insert into active_timers (owner, activity_id, started_at, accumulated_pause_ms, paused_at, target_minutes, intention, updated_at)
+       values ($1, $2, now(), 0, null, $3, $4, now())`,
+      [owner, activityId, targetMinutes, intention],
+    );
+    return "started";
+  });
+}
+
+export async function pauseTimer(owner: string): Promise<boolean> {
+  const rows = await sql(
+    `update active_timers
+     set paused_at = now(), updated_at = now()
+     where owner = $1 and paused_at is null
+     returning owner`,
+    [owner],
+  );
+  return rows.length > 0;
+}
+
+export async function resumeTimer(owner: string): Promise<boolean> {
+  const rows = await sql(
+    `update active_timers
+     set accumulated_pause_ms = accumulated_pause_ms + greatest(0, floor(extract(epoch from (now() - paused_at)) * 1000))::int,
+         paused_at = null,
+         updated_at = now()
+     where owner = $1 and paused_at is not null
+     returning owner`,
+    [owner],
+  );
+  return rows.length > 0;
+}
+
+export async function setTimerIntention(owner: string, intention: string): Promise<boolean> {
+  const rows = await sql(
+    `update active_timers set intention = $2, updated_at = now() where owner = $1 returning owner`,
+    [owner, intention],
+  );
+  return rows.length > 0;
+}
+
+export async function stopTimer(owner: string, save: boolean): Promise<"saved" | "discarded" | "missing"> {
+  return withTransaction(async (query) => {
+    const rows = await query<TimerRow & { pause_ms: number }>(
+      `select t.activity_id, a.name, a.short_name, a.category, a.icon,
+              t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention,
+              (t.accumulated_pause_ms + case
+                 when t.paused_at is null then 0
+                 else greatest(0, floor(extract(epoch from (now() - t.paused_at)) * 1000))::int
+               end) as pause_ms
+       from active_timers t
+       join activities a on a.id = t.activity_id
+       where t.owner = $1`,
+      [owner],
+    );
+    const timer = rows[0];
+    if (!timer) return "missing";
+    if (save) {
+      const count = await query<{ n: number }>("select count(*)::int as n from blocks where owner = $1", [owner]);
+      if ((count[0]?.n ?? 0) >= 5000) throw new Error("log full");
+      await query(
+        `insert into blocks (id, owner, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
+         values ($1, $2, $3, $4, now(), $5, $6, $7, 'timer')`,
+        [
+          randomUUID(),
+          owner,
+          timer.activity_id,
+          iso(timer.started_at),
+          Number(timer.pause_ms) || 0,
+          timer.intention ?? "",
+          timer.target_minutes,
+        ],
+      );
+    }
+    await query("delete from active_timers where owner = $1", [owner]);
+    return save ? "saved" : "discarded";
+  });
+}
+
+export async function createManualBlock(
+  owner: string,
+  input: { activityId: string; startedAt: Date; endedAt: Date; intention: string },
+): Promise<"created" | "missing" | "full"> {
+  const activity = await ownedActivity(sql, owner, input.activityId);
+  if (!activity) return "missing";
+  const count = await sql<{ n: number }>("select count(*)::int as n from blocks where owner = $1", [owner]);
+  if ((count[0]?.n ?? 0) >= 5000) return "full";
+  await sql(
+    `insert into blocks (id, owner, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
+     values ($1, $2, $3, $4, $5, 0, $6, null, 'manual')`,
+    [randomUUID(), owner, input.activityId, input.startedAt.toISOString(), input.endedAt.toISOString(), input.intention],
+  );
+  return "created";
+}
+
+export async function updateBlock(
+  owner: string,
+  blockId: string,
+  input: { activityId: string; startedAt: Date; endedAt: Date; intention: string },
+): Promise<"updated" | "missing"> {
+  const activity = await ownedActivity(sql, owner, input.activityId, true);
+  if (!activity) return "missing";
+  const rows = await sql(
+    `update blocks
+     set activity_id = $3, started_at = $4, ended_at = $5, intention = $6, pause_ms = 0
+     where owner = $1 and id = $2
+     returning id`,
+    [owner, blockId, input.activityId, input.startedAt.toISOString(), input.endedAt.toISOString(), input.intention],
+  );
+  return rows.length > 0 ? "updated" : "missing";
+}
+
+export async function deleteBlock(owner: string, blockId: string): Promise<boolean> {
+  const rows = await sql("delete from blocks where owner = $1 and id = $2 returning id", [owner, blockId]);
+  return rows.length > 0;
+}
+
+export async function savePins(owner: string, activityIds: string[]): Promise<"saved" | "invalid"> {
+  return withTransaction(async (query) => {
+    if (activityIds.length > 40) return "invalid";
+    const unique = [...new Set(activityIds)];
+    if (unique.length !== activityIds.length) return "invalid";
+    for (const id of unique) {
+      const activity = await ownedActivity(query, owner, id);
+      if (!activity) return "invalid";
+    }
+    await query("delete from pins where owner = $1", [owner]);
+    for (const [index, id] of unique.entries()) {
+      await query("insert into pins (owner, activity_id, position) values ($1, $2, $3)", [owner, id, index]);
+    }
+    return "saved";
+  });
+}
+
+export async function addActivity(
+  owner: string,
+  name: string,
+  category: CategoryId,
+): Promise<"created" | "duplicate" | "full"> {
+  const count = await sql<{ n: number }>(
+    "select count(*)::int as n from activities where owner = $1 and custom = true and archived = false",
+    [owner],
+  );
+  if ((count[0]?.n ?? 0) >= 30) return "full";
+  const dup = await sql(
+    "select id from activities where owner = $1 and archived = false and lower(name) = lower($2)",
+    [owner, name],
+  );
+  if (dup.length > 0) return "duplicate";
+  const shortName = name.length > 22 ? `${name.slice(0, 21).trim()}…` : name;
+  await sql(
+    `insert into activities (id, owner, slug, name, short_name, category, icon, custom, archived, sort_order)
+     values ($1, $2, null, $3, $4, $5, 'custom', true, false, 1000)`,
+    [randomUUID(), owner, name, shortName, category],
+  );
+  return "created";
+}
+
+export async function archiveActivity(owner: string, activityId: string): Promise<"archived" | "missing"> {
+  return withTransaction(async (query) => {
+    const rows = await query<{ custom: boolean }>(
+      "select custom from activities where owner = $1 and id = $2 and archived = false",
+      [owner, activityId],
+    );
+    if (!rows[0]?.custom) return "missing";
+    const timer = await query("select owner from active_timers where owner = $1 and activity_id = $2", [owner, activityId]);
+    if (timer.length > 0) return "missing";
+    await query("update activities set archived = true where owner = $1 and id = $2", [owner, activityId]);
+    await query("delete from pins where owner = $1 and activity_id = $2", [owner, activityId]);
+    return "archived";
+  });
+}
+
+export async function exportBlocks(owner: string) {
+  return sql<BlockRow>(
+    `select b.id, b.activity_id, a.name, a.short_name, a.category, a.icon,
+            b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source
+     from blocks b
+     join activities a on a.id = b.activity_id
+     where b.owner = $1
+     order by b.started_at asc`,
+    [owner],
+  );
+}
+
+export function blockDurationMinutes(row: { started_at: Date | string; ended_at: Date | string; pause_ms: number }) {
+  const start = new Date(row.started_at).getTime();
+  const end = new Date(row.ended_at).getTime();
+  return Math.max(0, Math.round((end - start - (Number(row.pause_ms) || 0)) / 60000));
+}

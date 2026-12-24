@@ -1,0 +1,625 @@
+"use client";
+
+import { useState } from "react";
+import { CATEGORIES, CATEGORY_BY_ID } from "@/lib/catalog";
+import {
+  addDays,
+  blockDurationMs,
+  dayKey,
+  formatDuration,
+  formatRange,
+  formatShortDate,
+  formatWeekRange,
+  lastDoneLabel,
+  minutesOfDay,
+  sameDay,
+  startOfDay,
+  startOfWeek,
+} from "@/lib/time";
+import type { Activity, Block, CategoryId } from "@/lib/types";
+import { ActivityIcon, ChevronIcon, ExportIcon } from "./Icons";
+
+type ReportTab = "day" | "week" | "list" | "summary";
+
+const DAY_START = 6 * 60;
+const DAY_END = 22 * 60;
+const DAY_SPAN = DAY_END - DAY_START;
+const HOURS = [
+  { label: "6a", min: 6 * 60 },
+  { label: "9a", min: 9 * 60 },
+  { label: "12p", min: 12 * 60 },
+  { label: "3p", min: 15 * 60 },
+  { label: "6p", min: 18 * 60 },
+  { label: "9p", min: 21 * 60 },
+];
+
+function inRange(block: Block, start: Date, end: Date) {
+  const t = new Date(block.startedAt).getTime();
+  return t >= start.getTime() && t < end.getTime();
+}
+
+function totals(blocks: Block[]) {
+  const ms = blocks.reduce((sum, block) => sum + blockDurationMs(block), 0);
+  const cats = new Set(blocks.map((block) => block.category)).size;
+  return { ms, count: blocks.length, cats };
+}
+
+export function ReportsView({
+  blocks,
+  activities,
+  onExport,
+  onEdit,
+}: {
+  blocks: Block[];
+  activities: Activity[];
+  onExport: () => void;
+  onEdit: (block: Block) => void;
+}) {
+  const [tab, setTab] = useState<ReportTab>("week");
+  const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
+  const [rangeDays, setRangeDays] = useState(7);
+  const [filter, setFilter] = useState<CategoryId | "all">("all");
+
+  const weekStart = startOfWeek(anchor);
+  const weekEnd = addDays(weekStart, 7);
+  const weekBlocks = blocks.filter((block) => inRange(block, weekStart, weekEnd));
+
+  return (
+    <div className="screen">
+      <div className="page-hdr">
+        <div className="page-title">Reports</div>
+        <button className="icon-btn" type="button" aria-label="Export blocks" onClick={onExport}>
+          <ExportIcon />
+        </button>
+      </div>
+      <div className="seg compact">
+        {(
+          [
+            ["day", "Day"],
+            ["week", "Week"],
+            ["list", "List"],
+            ["summary", "Summary"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "week" ? (
+        <WeekView
+          weekStart={weekStart}
+          blocks={weekBlocks}
+          onPrev={() => setAnchor(addDays(weekStart, -7))}
+          onNext={() => setAnchor(addDays(weekStart, 7))}
+        />
+      ) : null}
+      {tab === "day" ? (
+        <DayView
+          day={anchor}
+          blocks={blocks.filter((block) => sameDay(new Date(block.startedAt), anchor))}
+          onPrev={() => setAnchor(addDays(anchor, -1))}
+          onNext={() => setAnchor(addDays(anchor, 1))}
+          onEdit={onEdit}
+        />
+      ) : null}
+      {tab === "list" ? (
+        <ListView
+          weekStart={weekStart}
+          blocks={weekBlocks}
+          filter={filter}
+          onFilter={setFilter}
+          onPrev={() => setAnchor(addDays(weekStart, -7))}
+          onNext={() => setAnchor(addDays(weekStart, 7))}
+          onEdit={onEdit}
+        />
+      ) : null}
+      {tab === "summary" ? (
+        <SummaryView blocks={blocks} activities={activities} rangeDays={rangeDays} onRange={setRangeDays} />
+      ) : null}
+    </div>
+  );
+}
+
+function Switcher({
+  title,
+  subtitle,
+  onPrev,
+  onNext,
+  nextDisabled,
+}: {
+  title: string;
+  subtitle: string;
+  onPrev: () => void;
+  onNext: () => void;
+  nextDisabled?: boolean;
+}) {
+  return (
+    <div className="wk">
+      <button className="arr" type="button" aria-label="Previous" onClick={onPrev}>
+        <ChevronIcon dir="left" />
+      </button>
+      <div>
+        <div className="t">{title}</div>
+        <div className="s">{subtitle}</div>
+      </div>
+      <button className="arr" type="button" aria-label="Next" onClick={onNext} disabled={nextDisabled}>
+        <ChevronIcon dir="right" />
+      </button>
+    </div>
+  );
+}
+
+function SummaryStrip({ blocks }: { blocks: Block[] }) {
+  const t = totals(blocks);
+  return (
+    <div className="sum">
+      <div>
+        <div className="v">{formatDuration(t.ms)}</div>
+        <div className="k">good time</div>
+      </div>
+      <div>
+        <div className="v">{t.count}</div>
+        <div className="k">blocks logged</div>
+      </div>
+      <div>
+        <div className="v">{t.cats}</div>
+        <div className="k">categories</div>
+      </div>
+    </div>
+  );
+}
+
+function WeekView({
+  weekStart,
+  blocks,
+  onPrev,
+  onNext,
+}: {
+  weekStart: Date;
+  blocks: Block[];
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  const thisWeek = startOfWeek(new Date());
+  const subtitle = sameDay(weekStart, thisWeek) ? "This week" : sameDay(weekStart, addDays(thisWeek, -7)) ? "Last week" : "Week";
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+
+  return (
+    <>
+      <Switcher
+        title={formatWeekRange(weekStart)}
+        subtitle={subtitle}
+        onPrev={onPrev}
+        onNext={onNext}
+        nextDisabled={weekStart.getTime() >= thisWeek.getTime()}
+      />
+      <SummaryStrip blocks={blocks} />
+      <div className="card chart">
+        <div className="ttl">
+          <div className="a">When your blocks happened</div>
+          <div className="b">6a – 10p</div>
+        </div>
+        <div className="plot">
+          <div className="week-days">
+            {days.map((day) => (
+              <span key={dayKey(day)}>{new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(day)}</span>
+            ))}
+          </div>
+          <div className="week-cols">
+            {HOURS.map((hour) => {
+              const top = `${((hour.min - DAY_START) / DAY_SPAN) * 100}%`;
+              return (
+                <div key={hour.label}>
+                  <div className="gl" style={{ top }} />
+                  <div className="hr" style={{ top }}>
+                    {hour.label}
+                  </div>
+                </div>
+              );
+            })}
+            {days.map((day, index) => (
+              <div className="dl" key={dayKey(day)} style={{ left: `${(index / 7) * 100}%`, width: `${100 / 7}%` }}>
+                <div className="col" style={{ margin: "0 3px" }}>
+                  {segmentsForDay(blocks, day).map((segment) => (
+                    <div
+                      key={`${segment.id}-${segment.top}`}
+                      className="blk"
+                      style={{
+                        top: `${segment.top}%`,
+                        height: `${segment.height}%`,
+                        background: CATEGORY_BY_ID[segment.category].color,
+                      }}
+                      title={segment.name}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="legend">
+          {CATEGORIES.map((category) => (
+            <span key={category.id}>
+              <i style={{ background: category.color }} />
+              {category.name}
+            </span>
+          ))}
+        </div>
+      </div>
+      <CategoryBreakdown blocks={blocks} />
+    </>
+  );
+}
+
+function segmentsForDay(blocks: Block[], day: Date) {
+  const dayStart = startOfDay(day).getTime();
+  const dayEnd = addDays(startOfDay(day), 1).getTime();
+  const segments: { id: string; name: string; category: CategoryId; top: number; height: number }[] = [];
+  for (const block of blocks) {
+    const start = Math.max(new Date(block.startedAt).getTime(), dayStart);
+    const end = Math.min(new Date(block.endedAt).getTime(), dayEnd);
+    if (end <= start) continue;
+    const startMin = minutesOfDay(new Date(start));
+    const endMin = end >= dayEnd ? 24 * 60 : minutesOfDay(new Date(end));
+    const clippedStart = Math.max(DAY_START, Math.min(DAY_END, startMin));
+    const clippedEnd = Math.max(DAY_START, Math.min(DAY_END, endMin === 0 && end >= dayEnd ? DAY_END : endMin));
+    if (clippedEnd <= clippedStart && !(startMin < DAY_START && endMin > DAY_START)) {
+      if (endMin <= DAY_START || startMin >= DAY_END) {
+        const edge = startMin >= DAY_END ? 96 : 0;
+        segments.push({
+          id: block.id,
+          name: block.shortName,
+          category: block.category,
+          top: edge,
+          height: 4,
+        });
+      }
+      continue;
+    }
+    const top = ((clippedStart - DAY_START) / DAY_SPAN) * 100;
+    const height = Math.max(4, ((Math.max(clippedEnd, clippedStart + 8) - clippedStart) / DAY_SPAN) * 100);
+    segments.push({ id: block.id, name: block.shortName, category: block.category, top, height: Math.min(height, 100 - top) });
+  }
+  return segments;
+}
+
+function CategoryBreakdown({ blocks }: { blocks: Block[] }) {
+  const rows = CATEGORIES.map((category) => {
+    const mine = blocks.filter((block) => block.category === category.id);
+    return {
+      category,
+      ms: mine.reduce((sum, block) => sum + blockDurationMs(block), 0),
+      count: mine.length,
+    };
+  }).filter((row) => row.count > 0);
+  const max = Math.max(1, ...rows.map((row) => row.ms));
+  const most = [...blocks.reduce((map, block) => {
+    const current = map.get(block.activityId) ?? { name: block.shortName, ms: 0 };
+    current.ms += blockDurationMs(block);
+    map.set(block.activityId, current);
+    return map;
+  }, new Map<string, { name: string; ms: number }>()).values()]
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 3);
+
+  if (rows.length === 0) {
+    return <div className="empty">No blocks in this week.</div>;
+  }
+
+  return (
+    <div className="card bd">
+      <div className="a">By category</div>
+      {rows
+        .slice()
+        .sort((a, b) => b.ms - a.ms)
+        .map((row) => (
+          <div className="cr" key={row.category.id}>
+            <div className="ci" style={{ background: `${row.category.color}22`, color: row.category.color }}>
+              <ActivityIcon name={iconFor(row.category.id)} size={16} />
+            </div>
+            <div className="mid">
+              <div className="top">
+                <span>{row.category.name}</span>
+                <span className="m">
+                  {formatDuration(row.ms)} · {row.count} {row.count === 1 ? "block" : "blocks"}
+                </span>
+              </div>
+              <div className="bar">
+                <b style={{ width: `${(row.ms / max) * 100}%`, background: row.category.color }} />
+              </div>
+            </div>
+          </div>
+        ))}
+      {most.length > 0 ? (
+        <div className="most">
+          <b>Most logged</b>
+          {most.map((item) => (
+            <span key={item.name}>
+              {item.name} {formatDuration(item.ms)}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function iconFor(category: CategoryId) {
+  if (category === "body") return "workout";
+  if (category === "people") return "call";
+  if (category === "craft") return "book";
+  return "donate";
+}
+
+function DayView({
+  day,
+  blocks,
+  onPrev,
+  onNext,
+  onEdit,
+}: {
+  day: Date;
+  blocks: Block[];
+  onPrev: () => void;
+  onNext: () => void;
+  onEdit: (block: Block) => void;
+}) {
+  const today = startOfDay(new Date());
+  const subtitle = sameDay(day, today) ? "Today" : sameDay(day, addDays(today, -1)) ? "Yesterday" : "Day";
+  const segments = segmentsForDay(blocks, day);
+  return (
+    <>
+      <Switcher
+        title={new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(day)}
+        subtitle={subtitle}
+        onPrev={onPrev}
+        onNext={onNext}
+        nextDisabled={day.getTime() >= today.getTime()}
+      />
+      <SummaryStrip blocks={blocks} />
+      <div className="card chart">
+        <div className="ttl">
+          <div className="a">Through the day</div>
+          <div className="b">6a – 10p</div>
+        </div>
+        <div className="day-plot">
+          {HOURS.map((hour) => {
+            const top = ((hour.min - DAY_START) / DAY_SPAN) * 100;
+            return (
+              <div key={hour.label}>
+                <div className="gl" style={{ top: `${top}%` }} />
+                <div className="hr" style={{ top: `${top}%`, left: -36 }}>
+                  {hour.label}
+                </div>
+              </div>
+            );
+          })}
+          {segments.map((segment) => (
+            <div
+              key={`${segment.id}-${segment.top}`}
+              className="blk"
+              style={{
+                top: `${segment.top}%`,
+                height: `${Math.max(segment.height, 8)}%`,
+                background: CATEGORY_BY_ID[segment.category].color,
+              }}
+            >
+              {segment.height > 7 ? segment.name : ""}
+            </div>
+          ))}
+        </div>
+      </div>
+      {blocks.length === 0 ? (
+        <div className="empty">No blocks on this day.</div>
+      ) : (
+        <div className="log-card">
+          {blocks
+            .slice()
+            .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
+            .map((block) => (
+              <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
+                <span className="log-ic" style={{ background: CATEGORY_BY_ID[block.category].color }}>
+                  <ActivityIcon name={block.icon} size={18} />
+                </span>
+                <span className="log-main">
+                  <span className="name">{block.activityName}</span>
+                  <span className="meta">{formatRange(block.startedAt, block.endedAt)}</span>
+                  {block.intention ? <span className="note">{block.intention}</span> : null}
+                </span>
+                <span className="log-dur">{formatDuration(blockDurationMs(block))}</span>
+              </button>
+            ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function ListView({
+  weekStart,
+  blocks,
+  filter,
+  onFilter,
+  onPrev,
+  onNext,
+  onEdit,
+}: {
+  weekStart: Date;
+  blocks: Block[];
+  filter: CategoryId | "all";
+  onFilter: (value: CategoryId | "all") => void;
+  onPrev: () => void;
+  onNext: () => void;
+  onEdit: (block: Block) => void;
+}) {
+  const thisWeek = startOfWeek(new Date());
+  const shown = blocks.filter((block) => filter === "all" || block.category === filter);
+  return (
+    <>
+      <Switcher
+        title={formatWeekRange(weekStart)}
+        subtitle={sameDay(weekStart, thisWeek) ? "This week" : "Week"}
+        onPrev={onPrev}
+        onNext={onNext}
+        nextDisabled={weekStart.getTime() >= thisWeek.getTime()}
+      />
+      <div className="filters">
+        <button type="button" className={filter === "all" ? "on" : ""} onClick={() => onFilter("all")}>
+          All
+        </button>
+        {CATEGORIES.map((category) => (
+          <button
+            key={category.id}
+            type="button"
+            className={filter === category.id ? "on" : ""}
+            onClick={() => onFilter(category.id)}
+          >
+            {category.short}
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <div className="empty">No blocks match this week.</div>
+      ) : (
+        <div className="log-card">
+          {shown.map((block) => (
+            <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
+              <span className="log-ic" style={{ background: CATEGORY_BY_ID[block.category].color }}>
+                <ActivityIcon name={block.icon} size={18} />
+              </span>
+              <span className="log-main">
+                <span className="name">{block.activityName}</span>
+                <span className="meta">
+                  {formatShortDate(new Date(block.startedAt))} · {formatRange(block.startedAt, block.endedAt)}
+                </span>
+                {block.intention ? <span className="note">{block.intention}</span> : null}
+              </span>
+              <span className="log-dur">{formatDuration(blockDurationMs(block))}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SummaryView({
+  blocks,
+  activities,
+  rangeDays,
+  onRange,
+}: {
+  blocks: Block[];
+  activities: Activity[];
+  rangeDays: number;
+  onRange: (days: number) => void;
+}) {
+  const end = addDays(startOfDay(new Date()), 1);
+  const start = addDays(end, -rangeDays);
+  const inWindow = blocks.filter((block) => inRange(block, start, end));
+  const t = totals(inWindow);
+  const days = Array.from({ length: rangeDays }, (_, index) => addDays(start, index));
+  const dayTotals = days.map((day) => {
+    const mine = inWindow.filter((block) => sameDay(new Date(block.startedAt), day));
+    const byCat = CATEGORIES.map((category) => ({
+      category,
+      ms: mine.filter((block) => block.category === category.id).reduce((sum, block) => sum + blockDurationMs(block), 0),
+    }));
+    return { day, total: byCat.reduce((sum, row) => sum + row.ms, 0), byCat };
+  });
+  const max = Math.max(1, ...dayTotals.map((day) => day.total));
+  const average = t.ms / rangeDays;
+
+  return (
+    <>
+      <div className="filters" style={{ marginTop: 12 }}>
+        {[7, 14, 30, 90].map((daysCount) => (
+          <button key={daysCount} type="button" className={rangeDays === daysCount ? "on" : ""} onClick={() => onRange(daysCount)}>
+            {daysCount}D
+          </button>
+        ))}
+      </div>
+      <div className="sum">
+        <div>
+          <div className="v">{formatDuration(t.ms)}</div>
+          <div className="k">good time</div>
+        </div>
+        <div>
+          <div className="v">{t.count}</div>
+          <div className="k">blocks logged</div>
+        </div>
+        <div>
+          <div className="v">{formatDuration(average)}</div>
+          <div className="k">a day, average</div>
+        </div>
+      </div>
+      <div className="card chart">
+        <div className="ttl">
+          <div className="a">Each day</div>
+          <div className="b">
+            {formatShortDate(start)} – {formatShortDate(addDays(end, -1))}
+          </div>
+        </div>
+        <div className="bars">
+          {dayTotals.map((day) => (
+            <div className="col" key={dayKey(day.day)} title={formatShortDate(day.day)}>
+              {day.byCat.map((row) =>
+                row.ms > 0 ? (
+                  <i
+                    key={row.category.id}
+                    style={{ height: `${(row.ms / max) * 100}%`, background: row.category.color }}
+                  />
+                ) : null,
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="bars-axis">
+          <span>{formatShortDate(start)}</span>
+          <span>{formatShortDate(addDays(end, -1))}</span>
+        </div>
+        <div className="legend">
+          {CATEGORIES.map((category) => (
+            <span key={category.id}>
+              <i style={{ background: category.color }} />
+              {category.name}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="card bd">
+        <div className="a">Last done</div>
+        {CATEGORIES.map((category) => {
+          const items = activities.filter((activity) => !activity.archived && activity.category === category.id);
+          if (items.length === 0) return null;
+          return (
+            <div key={category.id} style={{ marginBottom: 10 }}>
+              <div className="gh" style={{ color: category.color, display: "flex", gap: 7, alignItems: "center", fontWeight: 800, fontSize: 12, marginBottom: 6 }}>
+                <i style={{ width: 9, height: 9, borderRadius: 50, background: category.color, display: "block" }} />
+                {category.name}
+              </div>
+              {items.map((activity) => {
+                const last = blocks.find((block) => block.activityId === activity.id);
+                return (
+                  <div className="cr" key={activity.id}>
+                    <div className="ci" style={{ background: `${category.color}22`, color: category.color }}>
+                      <ActivityIcon name={activity.icon} size={16} />
+                    </div>
+                    <div className="mid">
+                      <div className="top">
+                        <span>{activity.shortName}</span>
+                        <span className="m">{lastDoneLabel(last ? new Date(last.startedAt) : null, new Date())}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
