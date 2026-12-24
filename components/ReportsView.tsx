@@ -18,6 +18,7 @@ import {
 } from "@/lib/time";
 import type { Activity, Block, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
+import { CeramicTower, WeekSkyline } from "./CeramicTower";
 import { DaySculpture } from "./DaySculpture";
 import { ChevronIcon, ExportIcon } from "./Icons";
 
@@ -142,6 +143,7 @@ export function ReportsView({
           weekStartKey={weekStartKey}
           weekReflection={weekReflection}
           onSaveReflection={onSaveReflection}
+          onEdit={onEdit}
         />
       ) : null}
     </div>
@@ -221,6 +223,10 @@ function WeekView({
   const totalMs = blocks.reduce((sum, block) => sum + blockDurationMs(block), 0);
   const averageMs = blocks.length ? totalMs / blocks.length : 0;
   const legendActivities = [...new Map(blocks.map((block) => [block.activityId, block])).values()];
+  const [skylineDay, setSkylineDay] = useState<string | null>(null);
+  const skylineBlocks = skylineDay
+    ? blocks.filter((block) => dayKey(new Date(block.startedAt)) === skylineDay)
+    : blocks;
 
   return (
     <>
@@ -231,6 +237,7 @@ function WeekView({
         onNext={onNext}
         nextDisabled={weekStart.getTime() >= thisWeek.getTime()}
       />
+      <WeekSkyline days={days} blocks={blocks} today={today} selectedDay={skylineDay} onSelectDay={setSkylineDay} />
       <div className="sum">
         <div>
           <div className="v">{formatDuration(totalMs)}</div>
@@ -272,9 +279,13 @@ function WeekView({
               );
             })}
             {days.map((day, index) => (
-              <div className="dl" key={dayKey(day)} style={{ left: `${(index / 7) * 100}%`, width: `${100 / 7}%` }}>
+              <div
+                className={`dl${skylineDay && skylineDay !== dayKey(day) ? " dim" : ""}`}
+                key={dayKey(day)}
+                style={{ left: `${(index / 7) * 100}%`, width: `${100 / 7}%` }}
+              >
                 <div className="col" style={{ margin: "0 2px" }}>
-                  {segmentsForDay(blocks, day).map((segment) => {
+                  {segmentsForDay(skylineDay ? skylineBlocks : blocks, day).map((segment) => {
                     const block = blocks.find((item) => item.id === segment.id);
                     return (
                       <button
@@ -637,60 +648,6 @@ function ListView({
   );
 }
 
-function SummaryGauge({ blocks, totalMs, count }: { blocks: Block[]; totalMs: number; count: number }) {
-  const hours = totalMs / 3600000;
-  const rows = CATEGORIES.map((category) => ({
-    category,
-    ms: blocks.filter((block) => block.category === category.id).reduce((sum, block) => sum + blockDurationMs(block), 0),
-  })).filter((row) => row.ms > 0);
-  const radius = 54;
-  const circumference = Math.PI * radius;
-  const segments = rows.reduce<{ category: (typeof CATEGORIES)[number]; ms: number; length: number; offset: number }[]>(
-    (list, row) => {
-      const length = totalMs > 0 ? (row.ms / totalMs) * circumference : 0;
-      const offset = list.reduce((sum, item) => sum + item.length, 0);
-      list.push({ ...row, length, offset });
-      return list;
-    },
-    [],
-  );
-
-  return (
-    <div className="gauge-stage">
-      <div className="gauge-card">
-        <div className="pill-tag mint">THIS WEEK</div>
-        <svg className="gauge-arc" viewBox="0 0 140 86" aria-hidden="true">
-          <path d="M16 74 A54 54 0 0 1 124 74" fill="none" stroke="#efe8db" strokeWidth="14" strokeLinecap="round" />
-          {segments.map((segment) => (
-            <path
-              key={segment.category.id}
-              d="M16 74 A54 54 0 0 1 124 74"
-              fill="none"
-              stroke={segment.category.color}
-              strokeWidth="14"
-              strokeLinecap="butt"
-              strokeDasharray={`${segment.length} ${circumference}`}
-              strokeDashoffset={-segment.offset}
-            />
-          ))}
-          <circle cx="16" cy="74" r="3" fill="#5c5852" />
-        </svg>
-        <div className="gauge-value">{hours >= 10 ? hours.toFixed(0) : hours.toFixed(1)}</div>
-        <div className="gauge-unit">hours logged</div>
-        <div className="gauge-legend">
-          <span>{count} {count === 1 ? "block" : "blocks"}</span>
-          {rows.slice(0, 3).map((row) => (
-            <span key={row.category.id}>
-              <i style={{ ["--pearl-color" as string]: row.category.color }} />
-              {row.category.short}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function SummaryView({
   blocks,
   activities,
@@ -699,6 +656,7 @@ function SummaryView({
   weekStartKey,
   weekReflection,
   onSaveReflection,
+  onEdit,
 }: {
   blocks: Block[];
   activities: Activity[];
@@ -707,6 +665,7 @@ function SummaryView({
   weekStartKey: string;
   weekReflection: string;
   onSaveReflection: (note: string) => void;
+  onEdit: (block: Block) => void;
 }) {
   const end = addDays(startOfDay(new Date()), 1);
   const start = addDays(end, -rangeDays);
@@ -733,15 +692,15 @@ function SummaryView({
           </button>
         ))}
       </div>
-      <SummaryGauge blocks={inWindow} totalMs={t.ms} count={t.count} />
+      <CeramicTower blocks={inWindow} onOpen={onEdit} />
       <div className="sum">
         <div>
           <div className="v">{formatDuration(t.ms)}</div>
-          <div className="k">good time</div>
+          <div className="k">intentional hours built</div>
         </div>
         <div>
           <div className="v">{t.count}</div>
-          <div className="k">blocks logged</div>
+          <div className="k">blocks stacked</div>
         </div>
         <div>
           <div className="v">{formatDuration(average)}</div>
