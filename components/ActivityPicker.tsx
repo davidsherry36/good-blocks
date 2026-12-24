@@ -2,7 +2,7 @@
 
 import { CATEGORIES } from "@/lib/catalog";
 import type { Activity } from "@/lib/types";
-import { ActivityIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
 
 export function ActivityPicker({
   activities,
@@ -36,8 +36,8 @@ export function ActivityPicker({
                     style={on ? { background: category.color, borderColor: category.color } : undefined}
                     onClick={() => onSelect(activity.id)}
                   >
-                    <span className="ci" style={{ color: on ? "#fff" : category.color, display: "flex" }}>
-                      <ActivityIcon name={activity.icon} size={18} />
+                    <span className="ci" style={{ display: "flex" }}>
+                      <BlockShape3D shape={activity.shape} color={activity.color} size={22} />
                     </span>
                     {activity.name}
                   </button>

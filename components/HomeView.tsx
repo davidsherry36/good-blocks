@@ -13,9 +13,11 @@ import {
   blockDurationMs,
 } from "@/lib/time";
 import type { Activity, AppState, Timer } from "@/lib/types";
-import { ActivityIcon, GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
+import { GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
 import { QuickLog } from "./QuickLog";
 import { TimeField } from "./TimeField";
+import { TodayStack } from "./TodayStack";
 
 export function HomeView({
   state,
@@ -94,6 +96,8 @@ export function HomeView({
         </div>
       </div>
 
+      <TodayStack blocks={todayBlocks} activities={state.activities} timer={state.timer} now={now} />
+
       <QuickLog activities={state.activities} busy={busy} onSave={onQuickSave} />
 
       {state.timer ? (
@@ -140,16 +144,13 @@ export function HomeView({
                   ["--tile-ink" as string]: color.ink,
                 }}
               >
-                <div className="wm" style={{ color: color.color }}>
-                  <ActivityIcon name={activity.icon} size={92} />
-                </div>
                 <div className="top">
-                  <div className="ic" style={{ color: color.ink }}>
-                    <ActivityIcon name={activity.icon} size={20} />
+                  <div className="ic">
+                    <BlockShape3D shape={activity.shape} color={activity.color} size={42} building={Boolean(running)} />
                   </div>
                   <div className="tile-copy">
                     <div className="nm">
-                      <i className="pigment" style={{ background: color.color }} />
+                      <i className="pigment" style={{ background: activity.color }} />
                       {activity.shortName}
                     </div>
                     <span className="pill-tag">{defaultMinutesFor(activity.slug)}M</span>
@@ -202,7 +203,7 @@ export function HomeView({
           </span>
           <span className="dots4">
             {dots.map((activity) => (
-              <i key={activity.id} style={{ ["--pearl-color" as string]: CATEGORY_BY_ID[activity.category].color }} />
+              <i key={activity.id} style={{ ["--pearl-color" as string]: activity.color }} />
             ))}
           </span>
         </button>
@@ -232,7 +233,7 @@ function LiveCard({
   onDiscard: () => void;
   onStartedAt: (startedAt: Date) => void;
 }) {
-  const color = CATEGORY_BY_ID[timer.category];
+  const color = { color: timer.color, tint: "#F6F4EF", ink: "#1C1917" };
   const elapsed = timerElapsedMs(timer, now);
   const clock = formatClockHms(elapsed);
   const paused = Boolean(timer.pausedAt);
@@ -257,9 +258,6 @@ function LiveCard({
         ["--pigment-ink" as string]: color.ink,
       }}
     >
-      <div className="wm" style={{ color: color.color }}>
-        <ActivityIcon name={timer.icon} size={150} />
-      </div>
       <div className="live-start">
         <TimeField
           label="Start Time"
@@ -269,8 +267,8 @@ function LiveCard({
         />
       </div>
       <div className="row1">
-        <div className="circ" style={{ background: color.tint, color: color.color }}>
-          <ActivityIcon name={timer.icon} size={28} />
+        <div className="circ">
+          <BlockShape3D shape={timer.shape} color={timer.color} size={44} building={!paused} />
         </div>
         <div>
           <div className="nm">{timer.shortName}</div>
@@ -298,7 +296,6 @@ function LiveCard({
         </div>
       </div>
       <label className="intent-live">
-        <ActivityIcon name="content" size={15} />
         <textarea
           ref={area}
           rows={1}

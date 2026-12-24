@@ -6,7 +6,8 @@ import { dictationFallbackMessage, speechSupported, startDictation, type Dictati
 import { parseLogPhrase } from "@/lib/parse-log";
 import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Activity } from "@/lib/types";
-import { ActivityIcon, MicIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
+import { MicIcon } from "./Icons";
 import { TimeField } from "./TimeField";
 
 export function QuickLog({
@@ -149,8 +150,8 @@ export function QuickLog({
           {activity && color && start && end ? (
             <>
               <div className="quick-match">
-                <span className="log-ic" style={{ background: color.tint, color: color.color }}>
-                  <ActivityIcon name={activity.icon} size={18} />
+                <span className="log-ic">
+                  <BlockShape3D shape={activity.shape} color={activity.color} size={32} />
                 </span>
                 <span>
                   <b>{activity.name}</b>

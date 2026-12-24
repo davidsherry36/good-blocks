@@ -1,9 +1,8 @@
 "use client";
 
-import { CATEGORY_BY_ID } from "@/lib/catalog";
 import { blockDurationMs, dayKey, formatDuration, formatRange, formatShortDate, sameDay } from "@/lib/time";
 import type { Block } from "@/lib/types";
-import { ActivityIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
 
 export function LogView({ blocks, onEdit }: { blocks: Block[]; onEdit: (block: Block) => void }) {
   const now = new Date();
@@ -34,14 +33,8 @@ export function LogView({ blocks, onEdit }: { blocks: Block[]; onEdit: (block: B
               <div className="log-card">
                 {items.map((block) => (
                   <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
-                    <span
-                      className="log-ic"
-                      style={{
-                        background: CATEGORY_BY_ID[block.category].tint,
-                        color: CATEGORY_BY_ID[block.category].color,
-                      }}
-                    >
-                      <ActivityIcon name={block.icon} size={18} />
+                    <span className="log-ic">
+                      <BlockShape3D shape={block.shape} color={block.color} size={32} />
                     </span>
                     <span className="log-main">
                       <span className="name">{block.activityName}</span>

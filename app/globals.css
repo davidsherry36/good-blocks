@@ -1482,3 +1482,182 @@ button, .tile, .all, .quick-bar, .pill-btn, .cta, .icon-btn, .chip, .durs button
   color: var(--muted);
   font-size: 14px;
 }
+
+.block-shape { display: block; overflow: visible; }
+.block-shape.building { animation: block-build 2.8s ease-in-out infinite; }
+
+.today-stack {
+  margin: 0 18px 18px;
+  padding: 16px 16px 12px;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.today-stack-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+.today-stack-kicker {
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.today-stack-meta { color: var(--muted); font-size: 13px; }
+.today-stack-stage {
+  min-height: 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.today-stack-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 8px 4px 0;
+}
+.today-stack-piece {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  animation: stack-settle 420ms var(--spring) both;
+  animation-delay: calc(var(--stack-i, 0) * 40ms);
+}
+.today-stack-empty {
+  display: flex;
+  justify-content: center;
+  opacity: 0.55;
+}
+.today-stack-plinth {
+  height: 10px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: #eceae4;
+}
+
+.tile .ic {
+  width: 46px;
+  height: 46px;
+  background: transparent;
+  border: 0;
+}
+
+.look-list { margin-top: 12px; }
+.look-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.look-row .grow { flex: 1; font-weight: 650; }
+.look-edit { color: var(--muted); font-size: 13px; }
+.look-editor {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.look-editor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.shape-customizer { display: grid; gap: 12px; }
+.shape-preview {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+.shape-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.shape-pick {
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shape-pick.on { border-color: #1c1917; }
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.color-pick {
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+}
+.color-pick.on { border-color: #1c1917; }
+
+.blk.iconned { background: transparent !important; }
+
+@keyframes stack-settle {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes block-build {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.manifesto-link {
+  display: block;
+  margin: 4px 22px 18px;
+  color: var(--muted);
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 16px;
+  text-align: left;
+}
+.manifesto-back {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.manifesto-page {
+  margin: 8px 22px 24px;
+  padding: 28px 22px 32px;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.manifesto-mark {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 22px;
+}
+.manifesto-page h1 {
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.manifesto-sub {
+  margin: 8px 0 28px;
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 20px;
+  color: var(--muted);
+}
+.manifesto-page p {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 0 0 18px;
+}
+.manifesto-page p:last-child { margin-bottom: 0; }

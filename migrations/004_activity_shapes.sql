@@ -1,0 +1,21 @@
+alter table activities add column if not exists shape text not null default 'cube';
+alter table activities add column if not exists color text not null default '#C4785A';
+
+update activities set shape = 'arch', color = '#7EBEA4' where slug = 'read' and custom = false;
+update activities set shape = 'capsule', color = '#E8A090' where slug = 'call-friend' and custom = false;
+update activities set shape = 'double-block', color = '#C4785A' where slug = 'parents' and custom = false;
+update activities set shape = 'prism', color = '#D4A054' where slug = 'creative-project' and custom = false;
+update activities set shape = 'dome', color = '#C9896A' where slug = 'sauna' and custom = false;
+update activities set shape = 'cube', color = '#7EB8D4' where slug = 'workout' and custom = false;
+update activities set shape = 'step', color = '#5E8F72' where slug = 'walk' and custom = false;
+update activities set shape = 'cylinder', color = '#6AA8A4' where slug = 'healthy' and custom = false;
+update activities set shape = 'monolith', color = '#9A86B8' where slug = 'invest' and custom = false;
+update activities set shape = 'wedge', color = '#D4A054' where slug = 'content' and custom = false;
+update activities set shape = 'capsule', color = '#6AA8A4' where slug = 'smoothie' and custom = false;
+update activities set shape = 'bridge', color = '#6B5344' where slug = 'guitar' and custom = false;
+update activities set shape = 'l-block', color = '#5C564E' where slug = 'unplug' and custom = false;
+update activities set shape = 'cube', color = '#E8A090' where slug = 'text-friend' and custom = false;
+update activities set shape = 'step', color = '#D8C4A0' where slug = 'whatsapp-add' and custom = false;
+update activities set shape = 'arch', color = '#9A86B8' where slug = 'whatsapp-post' and custom = false;
+update activities set shape = 'dome', color = '#5E8F72' where slug = 'donate' and custom = false;
+update activities set shape = 'double-block', color = '#C4785A' where slug = 'date' and custom = false;

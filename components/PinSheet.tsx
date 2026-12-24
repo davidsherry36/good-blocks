@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORIES, CATEGORY_BY_ID, defaultMinutesFor } from "@/lib/catalog";
+import { CATEGORIES, defaultMinutesFor } from "@/lib/catalog";
 import type { Activity } from "@/lib/types";
-import { ActivityIcon, CloseIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
+import { CloseIcon } from "./Icons";
 
 export function PinSheet({
   activities,
@@ -61,11 +62,10 @@ export function PinSheet({
                 </div>
                 {items.map((activity) => {
                   const on = selected.includes(activity.id);
-                  const color = CATEGORY_BY_ID[activity.category];
                   return (
                     <div className="pin-row" key={activity.id}>
-                      <span className="pin-ic" style={{ background: color.tint, color: color.color }}>
-                        <ActivityIcon name={activity.icon} size={16} />
+                      <span className="pin-ic">
+                        <BlockShape3D shape={activity.shape} color={activity.color} size={30} />
                       </span>
                       <span className="grow">
                         {activity.name}

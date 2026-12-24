@@ -4,7 +4,8 @@ import { useState } from "react";
 import { CATEGORY_BY_ID } from "@/lib/catalog";
 import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Timer } from "@/lib/types";
-import { ActivityIcon, CloseIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
+import { CloseIcon } from "./Icons";
 import { TimeField } from "./TimeField";
 
 export function SaveTimerSheet({
@@ -42,7 +43,7 @@ export function SaveTimerSheet({
         </div>
         <div className="sheet-scroll">
           <div className="save-hero" style={{ ["--hero" as string]: color.tint, color: color.ink }}>
-            <ActivityIcon name={timer.icon} size={28} />
+            <BlockShape3D shape={timer.shape} color={timer.color} size={40} />
             <div>
               <div className="nm">{timer.activityName}</div>
               <div className="sub">{valid ? formatDuration(durationMs) : "Check the times"}</div>

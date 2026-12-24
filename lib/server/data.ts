@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ACTIVITIES, DEFAULT_PIN_SLUGS } from "../catalog";
+import { isBlockShape, isMineralColor } from "../shapes";
 import { dayKey, startOfWeek } from "../time";
 import type { Activity, AppState, Block, CategoryId, Timer } from "../types";
 import { sql, withTransaction, type QueryFn } from "./db";
@@ -15,6 +16,8 @@ type ActivityRow = {
   short_name: string;
   category: string;
   icon: string;
+  shape: string;
+  color: string;
   custom: boolean;
   archived: boolean;
 };
@@ -26,6 +29,8 @@ type BlockRow = {
   short_name: string;
   category: string;
   icon: string;
+  shape: string;
+  color: string;
   started_at: Date | string;
   ended_at: Date | string;
   pause_ms: number;
@@ -40,6 +45,8 @@ type TimerRow = {
   short_name: string;
   category: string;
   icon: string;
+  shape: string;
+  color: string;
   started_at: Date | string;
   accumulated_pause_ms: number;
   paused_at: Date | string | null;
@@ -63,6 +70,8 @@ function mapActivity(row: ActivityRow): Activity {
     shortName: row.short_name,
     category: categoryOf(row.category),
     icon: row.icon,
+    shape: row.shape || "cube",
+    color: row.color || "#C4785A",
     custom: Boolean(row.custom),
     archived: Boolean(row.archived),
   };
@@ -76,6 +85,8 @@ function mapBlock(row: BlockRow): Block {
     shortName: row.short_name,
     category: categoryOf(row.category),
     icon: row.icon,
+    shape: row.shape || "cube",
+    color: row.color || "#C4785A",
     startedAt: iso(row.started_at),
     endedAt: iso(row.ended_at),
     pauseMs: Number(row.pause_ms) || 0,
@@ -92,6 +103,8 @@ function mapTimer(row: TimerRow): Timer {
     shortName: row.short_name,
     category: categoryOf(row.category),
     icon: row.icon,
+    shape: row.shape || "cube",
+    color: row.color || "#C4785A",
     startedAt: iso(row.started_at),
     accumulatedPauseMs: Number(row.accumulated_pause_ms) || 0,
     pausedAt: row.paused_at ? iso(row.paused_at) : null,
@@ -135,10 +148,10 @@ export async function ensureSeed(owner: string): Promise<void> {
 
     for (const [index, activity] of DEFAULT_ACTIVITIES.entries()) {
       await query(
-        `insert into activities (id, owner, slug, name, short_name, category, icon, custom, archived, sort_order)
-         values ($1, $2, $3, $4, $5, $6, $7, false, false, $8)
+        `insert into activities (id, owner, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, false, $10)
          on conflict do nothing`,
-        [randomUUID(), owner, activity.slug, activity.name, activity.shortName, activity.category, activity.icon, index],
+        [randomUUID(), owner, activity.slug, activity.name, activity.shortName, activity.category, activity.icon, activity.shape, activity.color, index],
       );
     }
 
@@ -156,7 +169,7 @@ export async function ensureSeed(owner: string): Promise<void> {
 export async function loadState(owner: string, viewerName: string, initial: string): Promise<AppState> {
   await ensureSeed(owner);
   const activities = await sql<ActivityRow>(
-    `select id, slug, name, short_name, category, icon, custom, archived
+    `select id, slug, name, short_name, category, icon, shape, color, custom, archived
      from activities where owner = $1
      order by sort_order, name`,
     [owner],
@@ -166,7 +179,7 @@ export async function loadState(owner: string, viewerName: string, initial: stri
     [owner],
   );
   const blocks = await sql<BlockRow>(
-    `select b.id, b.activity_id, a.name, a.short_name, a.category, a.icon,
+    `select b.id, b.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
             b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source
      from blocks b
      join activities a on a.id = b.activity_id
@@ -176,7 +189,7 @@ export async function loadState(owner: string, viewerName: string, initial: stri
     [owner],
   );
   const timers = await sql<TimerRow>(
-    `select t.activity_id, a.name, a.short_name, a.category, a.icon,
+    `select t.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
             t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention
      from active_timers t
      join activities a on a.id = t.activity_id
@@ -298,7 +311,7 @@ export async function stopTimer(
 ): Promise<"saved" | "discarded" | "missing" | "invalid"> {
   return withTransaction(async (query) => {
     const rows = await query<TimerRow & { pause_ms: number }>(
-      `select t.activity_id, a.name, a.short_name, a.category, a.icon,
+      `select t.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
               t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention,
               (t.accumulated_pause_ms + case
                  when t.paused_at is null then 0
@@ -414,11 +427,25 @@ export async function addActivity(
   if (dup.length > 0) return "duplicate";
   const shortName = name.length > 22 ? `${name.slice(0, 21).trim()}…` : name;
   await sql(
-    `insert into activities (id, owner, slug, name, short_name, category, icon, custom, archived, sort_order)
-     values ($1, $2, null, $3, $4, $5, 'custom', true, false, 1000)`,
+    `insert into activities (id, owner, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
+     values ($1, $2, null, $3, $4, $5, 'custom', 'cube', '#C4785A', true, false, 1000)`,
     [randomUUID(), owner, name, shortName, category],
   );
   return "created";
+}
+
+export async function updateActivityLook(
+  owner: string,
+  activityId: string,
+  shape: string,
+  color: string,
+): Promise<"updated" | "missing" | "invalid"> {
+  if (!isBlockShape(shape) || !isMineralColor(color)) return "invalid";
+  const updated = await sql(
+    `update activities set shape = $3, color = $4 where owner = $1 and id = $2 and archived = false returning id`,
+    [owner, activityId, shape, color],
+  );
+  return updated.length > 0 ? "updated" : "missing";
 }
 
 export async function archiveActivity(owner: string, activityId: string): Promise<"archived" | "missing"> {
@@ -438,7 +465,7 @@ export async function archiveActivity(owner: string, activityId: string): Promis
 
 export async function exportBlocks(owner: string) {
   return sql<BlockRow>(
-    `select b.id, b.activity_id, a.name, a.short_name, a.category, a.icon,
+    `select b.id, b.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
             b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source
      from blocks b
      join activities a on a.id = b.activity_id

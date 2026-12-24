@@ -5,6 +5,7 @@ import { startDictation, type DictationHandle } from "@/lib/dictate";
 import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Activity, Block } from "@/lib/types";
 import { ActivityPicker } from "./ActivityPicker";
+import { ShapeCustomizer } from "./ShapeCustomizer";
 import { CloseIcon, MicIcon } from "./Icons";
 import { TimeField } from "./TimeField";
 
@@ -15,6 +16,7 @@ export function EditBlockSheet({
   error,
   onClose,
   onSave,
+  onLook,
   onDelete,
 }: {
   block: Block;
@@ -23,6 +25,7 @@ export function EditBlockSheet({
   error: string | null;
   onClose: () => void;
   onSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onLook: (activityId: string, shape: string, color: string) => void;
   onDelete: () => void;
 }) {
   const [activityId, setActivityId] = useState(block.activityId);
@@ -34,6 +37,7 @@ export function EditBlockSheet({
   const dictation = useRef<DictationHandle | null>(null);
   const [listening, setListening] = useState(false);
   const pickerActivities = activities.filter((activity) => !activity.archived || activity.id === block.activityId);
+  const selected = activities.find((activity) => activity.id === activityId) ?? null;
   const valid = endedAt.getTime() > startedAt.getTime();
 
   return (
@@ -52,6 +56,20 @@ export function EditBlockSheet({
             <div className="b">Pick one</div>
           </div>
           <ActivityPicker activities={pickerActivities} selectedId={activityId} onSelect={setActivityId} />
+          {selected ? (
+            <>
+              <div className="lbl">
+                <div className="a">Shape & color</div>
+                <div className="b">This Good Block</div>
+              </div>
+              <ShapeCustomizer
+                shape={selected.shape}
+                color={selected.color}
+                onShape={(shape) => onLook(selected.id, shape, selected.color)}
+                onColor={(color) => onLook(selected.id, selected.shape, color)}
+              />
+            </>
+          ) : null}
           <div className="lbl">
             <div className="a">When</div>
             <div className="b">Tap a time to edit</div>

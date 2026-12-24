@@ -10,12 +10,13 @@ import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
 import { HomeIcon, LogIcon, MenuIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
+import { ManifestoView } from "./ManifestoView";
 import { MenuView } from "./MenuView";
 import { PinSheet } from "./PinSheet";
 import { ReportsView } from "./ReportsView";
 import { SaveTimerSheet } from "./SaveTimerSheet";
 
-type Tab = "home" | "log" | "reports" | "menu";
+type Tab = "home" | "log" | "reports" | "menu" | "manifesto";
 
 let clockMs = 0;
 let clockTimer: number | null = null;
@@ -279,6 +280,14 @@ export function GoodBlocksApp() {
             onAdd={(name, category: CategoryId) =>
               run(() => api("/api/activities", { method: "POST", body: JSON.stringify({ name, category }) }).then(() => undefined))
             }
+            onLook={(activity, shape, color) =>
+              run(() =>
+                api("/api/activities", {
+                  method: "PATCH",
+                  body: JSON.stringify({ id: activity.id, shape, color }),
+                }).then(() => undefined),
+              )
+            }
             onRemove={(activity) => setDialog({ kind: "remove-activity", activity })}
             onExport={(format) => {
               downloadExport(format).catch((error: unknown) => {
@@ -296,13 +305,15 @@ export function GoodBlocksApp() {
             onClearDemo={() =>
               run(() => api("/api/demo", { method: "POST", body: JSON.stringify({ action: "clear" }) }).then(() => undefined))
             }
+            onOpenManifesto={() => setTab("manifesto")}
           />
         ) : null}
+        {tab === "manifesto" ? <ManifestoView onBack={() => setTab("menu")} /> : null}
 
         <nav
           className="tabbar"
           aria-label="Main"
-          style={{ ["--tab-index" as string]: ["home", "log", "reports", "menu"].indexOf(tab) }}
+          style={{ ["--tab-index" as string]: ["home", "log", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
         >
           <i className="tab-thumb" />
           {(
@@ -313,7 +324,7 @@ export function GoodBlocksApp() {
               ["menu", "Menu", MenuIcon],
             ] as const
           ).map(([id, label, Icon]) => (
-            <button key={id} type="button" className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+            <button key={id} type="button" className={tab === id || (id === "menu" && tab === "manifesto") ? "on" : ""} onClick={() => setTab(id)}>
               <Icon />
               <span>{label}</span>
               {id === "home" && timer ? <i className="badge" /> : null}
@@ -388,6 +399,14 @@ export function GoodBlocksApp() {
               await api(`/api/blocks/${editing.id}`, { method: "PATCH", body: JSON.stringify(input) });
               setEditing(null);
             }, "Block updated")
+          }
+          onLook={(activityId, shape, color) =>
+            run(() =>
+              api("/api/activities", {
+                method: "PATCH",
+                body: JSON.stringify({ id: activityId, shape, color }),
+              }).then(() => undefined),
+            )
           }
           onDelete={() => setDialog({ kind: "delete", block: editing })}
         />

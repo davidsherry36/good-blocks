@@ -7,6 +7,8 @@ export type Activity = {
   shortName: string;
   category: CategoryId;
   icon: string;
+  shape: string;
+  color: string;
   custom: boolean;
   archived: boolean;
 };
@@ -18,6 +20,8 @@ export type Block = {
   shortName: string;
   category: CategoryId;
   icon: string;
+  shape: string;
+  color: string;
   startedAt: string;
   endedAt: string;
   pauseMs: number;
@@ -32,6 +36,8 @@ export type Timer = {
   shortName: string;
   category: CategoryId;
   icon: string;
+  shape: string;
+  color: string;
   startedAt: string;
   accumulatedPauseMs: number;
   pausedAt: string | null;

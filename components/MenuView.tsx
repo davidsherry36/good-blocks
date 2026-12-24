@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORIES, CATEGORY_BY_ID } from "@/lib/catalog";
+import { CATEGORIES } from "@/lib/catalog";
 import type { Activity, CategoryId } from "@/lib/types";
-import { ActivityIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
+import { ShapeCustomizer } from "./ShapeCustomizer";
 
 export function MenuView({
   activities,
@@ -12,10 +13,12 @@ export function MenuView({
   error,
   onEditPins,
   onAdd,
+  onLook,
   onRemove,
   onExport,
   onLoadDemo,
   onClearDemo,
+  onOpenManifesto,
 }: {
   activities: Activity[];
   hasDemo: boolean;
@@ -23,15 +26,19 @@ export function MenuView({
   error: string | null;
   onEditPins: () => void;
   onAdd: (name: string, category: CategoryId) => void;
+  onLook: (activity: Activity, shape: string, color: string) => void;
   onRemove: (activity: Activity) => void;
   onExport: (format: "json" | "csv") => void;
   onLoadDemo: () => void;
   onClearDemo: () => void;
+  onOpenManifesto: () => void;
 }) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState<CategoryId>("body");
+  const [editing, setEditing] = useState<Activity | null>(null);
   const custom = activities.filter((activity) => activity.custom && !activity.archived);
-  const visible = activities.filter((activity) => !activity.archived).length;
+  const visible = activities.filter((activity) => !activity.archived);
+  const current = editing ? activities.find((activity) => activity.id === editing.id) ?? editing : null;
 
   return (
     <div className="screen">
@@ -51,7 +58,32 @@ export function MenuView({
 
       <div className="menu-card">
         <h2>Activities</h2>
-        <p>{visible} activities across the four groups. Add one of your own if a block is missing.</p>
+        <p>{visible.length} activities across the four groups. Add one of your own if a block is missing.</p>
+        <div className="look-list">
+          {visible.map((activity) => (
+            <button key={activity.id} type="button" className="look-row" onClick={() => setEditing(activity)}>
+              <BlockShape3D shape={activity.shape} color={activity.color} size={36} />
+              <span className="grow">{activity.name}</span>
+              <span className="look-edit">Shape</span>
+            </button>
+          ))}
+        </div>
+        {current ? (
+          <div className="look-editor">
+            <div className="look-editor-head">
+              <b>{current.name}</b>
+              <button type="button" onClick={() => setEditing(null)}>
+                Done
+              </button>
+            </div>
+            <ShapeCustomizer
+              shape={current.shape}
+              color={current.color}
+              onShape={(shape) => onLook(current, shape, current.color)}
+              onColor={(color) => onLook(current, current.shape, color)}
+            />
+          </div>
+        ) : null}
         <div className="fields" style={{ margin: "12px 0 0" }}>
           <label className="field">
             <span>Name</span>
@@ -88,9 +120,7 @@ export function MenuView({
           <div style={{ marginTop: 8 }}>
             {custom.map((activity) => (
               <div className="custom-row" key={activity.id}>
-                <span style={{ color: CATEGORY_BY_ID[activity.category].color, display: "flex" }}>
-                  <ActivityIcon name={activity.icon} size={18} />
-                </span>
+                <BlockShape3D shape={activity.shape} color={activity.color} size={28} />
                 <span className="grow">{activity.name}</span>
                 <button type="button" onClick={() => onRemove(activity)}>
                   Remove
@@ -137,6 +167,9 @@ export function MenuView({
       <p className="hint" style={{ marginBottom: 12 }}>
         Blocks are options. Log what you did, and leave the rest.
       </p>
+      <button className="manifesto-link" type="button" onClick={onOpenManifesto}>
+        Manifesto
+      </button>
     </div>
   );
 }

@@ -17,7 +17,8 @@ import {
   startOfWeek,
 } from "@/lib/time";
 import type { Activity, Block, CategoryId } from "@/lib/types";
-import { ActivityIcon, ChevronIcon, ExportIcon } from "./Icons";
+import { BlockShape3D } from "./BlockShape3D";
+import { ChevronIcon, ExportIcon } from "./Icons";
 
 type ReportTab = "day" | "week" | "list" | "summary";
 
@@ -282,13 +283,13 @@ function WeekView({
                           top: `${segment.top}%`,
                           height: `${segment.height}%`,
                           minHeight: 16,
-                          background: CATEGORY_BY_ID[segment.category].color,
+                          background: "transparent",
                         }}
                         title={block?.activityName ?? segment.name}
                         aria-label={block?.activityName ?? segment.name}
                         onClick={() => block && onEdit(block)}
                       >
-                        <ActivityIcon name={segment.icon} size={11} />
+                        <BlockShape3D shape={segment.shape} color={segment.color} size={18} />
                       </button>
                     );
                   })}
@@ -314,8 +315,8 @@ function WeekView({
           <div className="legend symbols">
             {legendActivities.map((block) => (
               <span key={block.activityId}>
-                <b style={{ background: CATEGORY_BY_ID[block.category].color }}>
-                  <ActivityIcon name={block.icon} size={11} />
+                <b>
+                  <BlockShape3D shape={block.shape} color={block.color} size={16} />
                 </b>
                 {block.activityName}
               </span>
@@ -332,7 +333,7 @@ function WeekView({
 function segmentsForDay(blocks: Block[], day: Date) {
   const dayStart = startOfDay(day).getTime();
   const dayEnd = addDays(startOfDay(day), 1).getTime();
-  const segments: { id: string; name: string; icon: string; category: CategoryId; top: number; height: number }[] = [];
+  const segments: { id: string; name: string; icon: string; shape: string; color: string; category: CategoryId; top: number; height: number }[] = [];
   for (const block of blocks) {
     const start = Math.max(new Date(block.startedAt).getTime(), dayStart);
     const end = Math.min(new Date(block.endedAt).getTime(), dayEnd);
@@ -345,6 +346,8 @@ function segmentsForDay(blocks: Block[], day: Date) {
       id: block.id,
       name: block.shortName,
       icon: block.icon,
+      shape: block.shape,
+      color: block.color,
       category: block.category,
       top,
       height: Math.min(height, 100 - top),
@@ -359,6 +362,8 @@ function ActivityBreakdown({ blocks }: { blocks: Block[] }) {
       id: block.activityId,
       name: block.activityName,
       icon: block.icon,
+      shape: block.shape,
+      color: block.color,
       category: block.category,
       ms: 0,
       count: 0,
@@ -367,7 +372,7 @@ function ActivityBreakdown({ blocks }: { blocks: Block[] }) {
     current.count += 1;
     map.set(block.activityId, current);
     return map;
-  }, new Map<string, { id: string; name: string; icon: string; category: CategoryId; ms: number; count: number }>()).values()]
+  }, new Map<string, { id: string; name: string; icon: string; shape: string; color: string; category: CategoryId; ms: number; count: number }>()).values()]
     .sort((a, b) => b.ms - a.ms);
   if (rows.length === 0) return null;
   const max = Math.max(1, ...rows.map((row) => row.ms));
@@ -378,8 +383,8 @@ function ActivityBreakdown({ blocks }: { blocks: Block[] }) {
         const color = CATEGORY_BY_ID[row.category];
         return (
           <div className="cr" key={row.id}>
-            <div className="ci" style={{ background: `${color.color}22`, color: color.color }}>
-              <ActivityIcon name={row.icon} size={16} />
+            <div className="ci">
+              <BlockShape3D shape={row.shape} color={row.color} size={28} />
             </div>
             <div className="mid">
               <div className="top">
@@ -430,8 +435,8 @@ function CategoryBreakdown({ blocks }: { blocks: Block[] }) {
         .sort((a, b) => b.ms - a.ms)
         .map((row) => (
           <div className="cr" key={row.category.id}>
-            <div className="ci" style={{ background: `${row.category.color}22`, color: row.category.color }}>
-              <ActivityIcon name={iconFor(row.category.id)} size={16} />
+            <div className="ci">
+              <i className="pigment" style={{ background: row.category.color, width: 10, height: 10 }} />
             </div>
             <div className="mid">
               <div className="top">
@@ -458,13 +463,6 @@ function CategoryBreakdown({ blocks }: { blocks: Block[] }) {
       ) : null}
     </div>
   );
-}
-
-function iconFor(category: CategoryId) {
-  if (category === "body") return "workout";
-  if (category === "people") return "call";
-  if (category === "craft") return "book";
-  return "donate";
 }
 
 function DayView({
@@ -534,14 +532,8 @@ function DayView({
             .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
             .map((block) => (
               <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
-                <span
-                  className="log-ic"
-                  style={{
-                    background: CATEGORY_BY_ID[block.category].tint,
-                    color: CATEGORY_BY_ID[block.category].color,
-                  }}
-                >
-                  <ActivityIcon name={block.icon} size={18} />
+                <span className="log-ic">
+                  <BlockShape3D shape={block.shape} color={block.color} size={32} />
                 </span>
                 <span className="log-main">
                   <span className="name">{block.activityName}</span>
@@ -606,14 +598,8 @@ function ListView({
         <div className="log-card">
           {shown.map((block) => (
             <button className="log-row" type="button" key={block.id} onClick={() => onEdit(block)}>
-              <span
-                className="log-ic"
-                style={{
-                  background: CATEGORY_BY_ID[block.category].tint,
-                  color: CATEGORY_BY_ID[block.category].color,
-                }}
-              >
-                <ActivityIcon name={block.icon} size={18} />
+              <span className="log-ic">
+                <BlockShape3D shape={block.shape} color={block.color} size={32} />
               </span>
               <span className="log-main">
                 <span className="name">{block.activityName}</span>
@@ -792,8 +778,8 @@ function SummaryView({
                 const last = blocks.find((block) => block.activityId === activity.id);
                 return (
                   <div className="cr" key={activity.id}>
-                    <div className="ci" style={{ background: `${category.color}22`, color: category.color }}>
-                      <ActivityIcon name={activity.icon} size={16} />
+                    <div className="ci">
+                      <BlockShape3D shape={activity.shape} color={activity.color} size={28} />
                     </div>
                     <div className="mid">
                       <div className="top">
