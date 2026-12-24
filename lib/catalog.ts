@@ -31,7 +31,7 @@ export type DefaultActivity = {
 export const DEFAULT_ACTIVITIES: DefaultActivity[] = [
   { slug: "read", name: "Read or listen to a book", shortName: "Read / Listen", category: "craft", icon: "book", defaultMinutes: 30 },
   { slug: "call-friend", name: "Call a friend", shortName: "Call a friend", category: "people", icon: "call", defaultMinutes: 30 },
-  { slug: "parents", name: "Call mom and dad", shortName: "Call parents", category: "people", icon: "parents", defaultMinutes: 20 },
+  { slug: "parents", name: "Call mom and dad", shortName: "Call parents", category: "people", icon: "parents", defaultMinutes: 30 },
   {
     slug: "creative-project",
     name: "Chip away at a creative project",
@@ -47,7 +47,7 @@ export const DEFAULT_ACTIVITIES: DefaultActivity[] = [
   { slug: "invest", name: "Buy long-term investments", shortName: "Invest", category: "wealth", icon: "invest", defaultMinutes: 20 },
   { slug: "content", name: "Create original content", shortName: "Create content", category: "craft", icon: "content", defaultMinutes: 45 },
   { slug: "smoothie", name: "Eat a smoothie", shortName: "Smoothie", category: "body", icon: "smoothie", defaultMinutes: 15 },
-  { slug: "guitar", name: "Practice guitar", shortName: "Practice Guitar", category: "craft", icon: "guitar", defaultMinutes: 30 },
+  { slug: "guitar", name: "Practice guitar", shortName: "Practice Guitar", category: "craft", icon: "guitar", defaultMinutes: 20 },
   { slug: "unplug", name: "Unplug from my phone", shortName: "Unplug", category: "body", icon: "unplug", defaultMinutes: 45 },
   { slug: "text-friend", name: "Text a friend", shortName: "Text a friend", category: "people", icon: "text", defaultMinutes: 10 },
   { slug: "whatsapp-add", name: "Add someone to WhatsApp", shortName: "Add on WhatsApp", category: "people", icon: "whatsapp-add", defaultMinutes: 10 },

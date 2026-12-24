@@ -70,7 +70,7 @@ export function HomeView({
           <img className="brand-mark" src="/icons/app-icon-64.png?v=3" width={36} height={36} alt="" />
           <div className="brand-lockup">
             <div className="brand">Good Blocks</div>
-            <div className="tagline">Build a good life, one block at a time.</div>
+            <div className="tagline">Time blocking for life.</div>
           </div>
         </div>
         <button className="icon-btn" type="button" aria-label="Settings" onClick={onOpenMenu}>
@@ -83,7 +83,7 @@ export function HomeView({
           <div className="l1">{formatBannerDate(today)} · <em>Today</em></div>
           <div className="l2">
             {todayBlocks.length === 0
-              ? "Ready for a good block"
+              ? "Nothing logged yet"
               : `${formatDuration(todayMs)} of good time · ${todayBlocks.length} ${todayBlocks.length === 1 ? "block" : "blocks"}`}
           </div>
         </div>
@@ -148,7 +148,10 @@ export function HomeView({
                     <ActivityIcon name={activity.icon} size={20} />
                   </div>
                   <div className="tile-copy">
-                    <div className="nm">{activity.shortName}</div>
+                    <div className="nm">
+                      <i className="pigment" style={{ background: color.color }} />
+                      {activity.shortName}
+                    </div>
                     <span className="pill-tag">{defaultMinutesFor(activity.slug)}M</span>
                   </div>
                 </div>

@@ -115,6 +115,14 @@ export async function ensureSeed(owner: string): Promise<void> {
   const existing = await sql<{ owner: string }>("select owner from profiles where owner = $1", [owner]);
   if (existing.length > 0) {
     await syncDefaultActivities(owner);
+    await sql(
+      `insert into pins (owner, activity_id, position)
+       select $1, id, coalesce((select max(position) + 1 from pins where owner = $1), 0)
+       from activities
+       where owner = $1 and slug = 'guitar' and archived = false
+       on conflict do nothing`,
+      [owner],
+    );
     return;
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, EB_Garamond } from "next/font/google";
+import { APPLE_TOUCH_ICON_DATA_URI, FAVICON_32_DATA_URI } from "@/lib/inline-icons";
 import "./globals.css";
 
 const sans = DM_Sans({
@@ -19,7 +20,7 @@ const serif = EB_Garamond({
 
 export const metadata: Metadata = {
   title: "Good Blocks",
-  description: "Build a good life, one block at a time.",
+  description: "Time blocking for life.",
   applicationName: "Good Blocks",
   manifest: "/manifest.webmanifest?v=3",
   appleWebApp: {
@@ -29,11 +30,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: FAVICON_32_DATA_URI, sizes: "32x32", type: "image/png" },
       { url: "/favicon-32x32.png?v=3", sizes: "32x32", type: "image/png" },
       { url: "/favicon.ico?v=3", sizes: "16x16 32x32" },
     ],
     shortcut: "/favicon.ico?v=3",
-    apple: [{ url: "/apple-touch-icon.png?v=3", sizes: "180x180" }],
+    apple: [{ url: APPLE_TOUCH_ICON_DATA_URI, sizes: "180x180" }],
   },
   other: {
     "apple-mobile-web-app-capable": "yes",
@@ -44,12 +46,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FFF8E7",
+  themeColor: "#F6F4EF",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable}`}>
+      <head>
+        <link rel="apple-touch-icon" sizes="180x180" href={APPLE_TOUCH_ICON_DATA_URI} />
+        <link rel="apple-touch-icon-precomposed" sizes="180x180" href={APPLE_TOUCH_ICON_DATA_URI} />
+        <link rel="icon" type="image/png" href={FAVICON_32_DATA_URI} />
+      </head>
       <body>{children}</body>
     </html>
   );

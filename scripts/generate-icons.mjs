@@ -60,4 +60,13 @@ const ico = icoFromPngs([
 ]);
 await writeFile("public/favicon.ico", ico);
 await writeFile("app/favicon.ico", ico);
+const apple180 = await pngBuffer(180);
+const fav32 = await pngBuffer(32);
+await writeFile(
+  "lib/inline-icons.ts",
+  `// Generated from assets/good-blocks-app-icon.jpg. Do not edit by hand.
+export const APPLE_TOUCH_ICON_DATA_URI = "data:image/png;base64,${apple180.toString("base64")}";
+export const FAVICON_32_DATA_URI = "data:image/png;base64,${fav32.toString("base64")}";
+`,
+);
 console.log("icons written");
