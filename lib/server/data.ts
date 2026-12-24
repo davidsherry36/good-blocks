@@ -99,9 +99,23 @@ function mapTimer(row: TimerRow): Timer {
   };
 }
 
+async function syncDefaultActivities(owner: string): Promise<void> {
+  for (const activity of DEFAULT_ACTIVITIES) {
+    await sql(
+      `update activities
+       set name = $3, short_name = $4, category = $5, icon = $6
+       where owner = $1 and slug = $2 and custom = false`,
+      [owner, activity.slug, activity.name, activity.shortName, activity.category, activity.icon],
+    );
+  }
+}
+
 export async function ensureSeed(owner: string): Promise<void> {
   const existing = await sql<{ owner: string }>("select owner from profiles where owner = $1", [owner]);
-  if (existing.length > 0) return;
+  if (existing.length > 0) {
+    await syncDefaultActivities(owner);
+    return;
+  }
 
   await withTransaction(async (query) => {
     const claimed = await query<{ owner: string }>(
@@ -235,7 +249,28 @@ export async function setTimerIntention(owner: string, intention: string): Promi
   return rows.length > 0;
 }
 
-export async function stopTimer(owner: string, save: boolean): Promise<"saved" | "discarded" | "missing"> {
+export async function setTimerStartedAt(owner: string, startedAt: Date): Promise<"updated" | "missing" | "invalid"> {
+  const rows = await sql<{ started_at: Date | string; paused_at: Date | string | null }>(
+    "select started_at, paused_at from active_timers where owner = $1",
+    [owner],
+  );
+  const timer = rows[0];
+  if (!timer) return "missing";
+  const limit = timer.paused_at ? new Date(timer.paused_at).getTime() : Date.now();
+  if (startedAt.getTime() > limit + 5_000) return "invalid";
+  if (limit - startedAt.getTime() > 24 * 60 * 60_000) return "invalid";
+  const updated = await sql(
+    `update active_timers set started_at = $2, updated_at = now() where owner = $1 returning owner`,
+    [owner, startedAt.toISOString()],
+  );
+  return updated.length > 0 ? "updated" : "missing";
+}
+
+export async function stopTimer(
+  owner: string,
+  save: boolean,
+  times?: { startedAt?: Date; endedAt?: Date; intention?: string },
+): Promise<"saved" | "discarded" | "missing" | "invalid"> {
   return withTransaction(async (query) => {
     const rows = await query<TimerRow & { pause_ms: number }>(
       `select t.activity_id, a.name, a.short_name, a.category, a.icon,
@@ -252,18 +287,27 @@ export async function stopTimer(owner: string, save: boolean): Promise<"saved" |
     const timer = rows[0];
     if (!timer) return "missing";
     if (save) {
+      const startedAt = times?.startedAt ?? new Date(iso(timer.started_at));
+      const endedAt = times?.endedAt ?? new Date();
+      if (endedAt.getTime() <= startedAt.getTime()) return "invalid";
+      const duration = endedAt.getTime() - startedAt.getTime();
+      if (duration < 60_000) return "invalid";
+      if (duration > 12 * 60 * 60_000) return "invalid";
+      if (endedAt.getTime() > Date.now() + 5 * 60_000) return "invalid";
       const count = await query<{ n: number }>("select count(*)::int as n from blocks where owner = $1", [owner]);
       if ((count[0]?.n ?? 0) >= 5000) throw new Error("log full");
+      const pauseMs = times?.startedAt || times?.endedAt ? 0 : Number(timer.pause_ms) || 0;
       await query(
         `insert into blocks (id, owner, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
-         values ($1, $2, $3, $4, now(), $5, $6, $7, 'timer')`,
+         values ($1, $2, $3, $4, $5, $6, $7, $8, 'timer')`,
         [
           randomUUID(),
           owner,
           timer.activity_id,
-          iso(timer.started_at),
-          Number(timer.pause_ms) || 0,
-          timer.intention ?? "",
+          startedAt.toISOString(),
+          endedAt.toISOString(),
+          pauseMs,
+          times?.intention ?? timer.intention ?? "",
           timer.target_minutes,
         ],
       );

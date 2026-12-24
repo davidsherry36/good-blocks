@@ -2,11 +2,13 @@ import {
   pauseTimer,
   resumeTimer,
   setTimerIntention,
+  setTimerStartedAt,
   startTimer,
   stopTimer,
 } from "@/lib/server/data";
 import {
   asId,
+  asIso,
   asString,
   asTarget,
   fail,
@@ -53,9 +55,28 @@ export async function POST(request: Request) {
       await setTimerIntention(owner, intention);
       return json({ ok: true });
     }
-    if (action === "stop" || action === "discard") {
-      const result = await stopTimer(owner, action === "stop");
+    if (action === "startedAt") {
+      const startedAt = asIso(body.startedAt);
+      if (!startedAt) return json({ error: "Check the start time." }, 400);
+      const result = await setTimerStartedAt(owner, startedAt);
       if (result === "missing") return json({ error: "No block is timing." }, 404);
+      if (result === "invalid") return json({ error: "Start time needs to be earlier, and within the last day." }, 400);
+      return json({ ok: true });
+    }
+    if (action === "stop" || action === "discard") {
+      const startedAt = body.startedAt == null ? undefined : asIso(body.startedAt);
+      const endedAt = body.endedAt == null ? undefined : asIso(body.endedAt);
+      const intention = body.intention == null ? undefined : asString(body.intention, 280);
+      if (body.startedAt != null && !startedAt) return json({ error: "Check the start time." }, 400);
+      if (body.endedAt != null && !endedAt) return json({ error: "Check the end time." }, 400);
+      if (body.intention != null && intention === null) return json({ error: "That intention is too long." }, 400);
+      const result = await stopTimer(owner, action === "stop", {
+        startedAt: startedAt ?? undefined,
+        endedAt: endedAt ?? undefined,
+        intention: intention ?? undefined,
+      });
+      if (result === "missing") return json({ error: "No block is timing." }, 404);
+      if (result === "invalid") return json({ error: "End time needs to be after start time." }, 400);
       return json({ ok: true, result });
     }
     return json({ error: "Unknown timer action." }, 400);

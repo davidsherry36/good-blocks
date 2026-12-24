@@ -40,11 +40,11 @@ export function MenuView({
       </div>
 
       <div className="menu-card">
-        <h2>Pinned on Home</h2>
-        <p>Choose the tiles you want within reach. Any number is fine.</p>
+        <h2>Good Blocks</h2>
+        <p>Toggle which of your good-for-me activities show on Home. Any number is fine.</p>
         <div className="menu-actions">
           <button className="pill-btn lime" type="button" onClick={onEditPins}>
-            Edit pins
+            Edit Good Blocks
           </button>
         </div>
       </div>

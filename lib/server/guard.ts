@@ -57,9 +57,9 @@ export function asId(value: unknown): string | null {
   return value;
 }
 
-export function asTarget(value: unknown): 30 | 45 | 60 | null | undefined {
+export function asTarget(value: unknown): number | null | undefined {
   if (value === null || value === "open") return null;
-  if (value === 30 || value === 45 || value === 60) return value;
+  if (typeof value === "number" && Number.isInteger(value) && value >= 5 && value <= 180) return value;
   return undefined;
 }
 

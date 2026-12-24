@@ -23,6 +23,18 @@ export function formatClock(ms: number): string {
   return `${mm}:${ss}`;
 }
 
+export function formatClockHms(ms: number): { hours: string; minutes: string; seconds: string } {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return {
+    hours: String(h).padStart(2, "0"),
+    minutes: String(m).padStart(2, "0"),
+    seconds: String(s).padStart(2, "0"),
+  };
+}
+
 export function formatDuration(ms: number): string {
   if (ms <= 0) return "0m";
   const totalMin = Math.round(ms / 60000);
@@ -87,6 +99,29 @@ export function formatWeekRange(start: Date): string {
 
 export function formatTime(date: Date): string {
   return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(date);
+}
+
+export function formatStartLabel(date: Date, now = new Date()): string {
+  const time = formatTime(date);
+  if (sameDay(date, now)) return `Today, ${time}`;
+  const yesterday = addDays(startOfDay(now), -1);
+  if (sameDay(date, yesterday)) return `Yesterday, ${time}`;
+  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date);
+  return `${day}, ${time}`;
+}
+
+export function toDateTimeLocal(date: Date): string {
+  return `${toDateInput(date)}T${toTimeInput(date)}`;
+}
+
+export function fromDateTimeLocal(value: string): Date | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(value);
+  if (!match) return null;
+  return combineLocal(match[1]!, match[2]!);
+}
+
+export function durationMinutesBetween(start: Date, end: Date): number {
+  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
 }
 
 export function formatRange(startIso: string, endIso: string): string {

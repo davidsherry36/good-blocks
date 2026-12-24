@@ -21,17 +21,15 @@ import { ActivityIcon, ChevronIcon, ExportIcon } from "./Icons";
 
 type ReportTab = "day" | "week" | "list" | "summary";
 
-const DAY_START = 6 * 60;
-const DAY_END = 22 * 60;
+const DAY_START = 0;
+const DAY_END = 24 * 60;
 const DAY_SPAN = DAY_END - DAY_START;
-const HOURS = [
-  { label: "6a", min: 6 * 60 },
-  { label: "9a", min: 9 * 60 },
-  { label: "12p", min: 12 * 60 },
-  { label: "3p", min: 15 * 60 },
-  { label: "6p", min: 18 * 60 },
-  { label: "9p", min: 21 * 60 },
-];
+const HOURS = Array.from({ length: 12 }, (_, index) => {
+  const min = index * 120;
+  const hour = index * 2;
+  const label = hour === 0 ? "12a" : hour < 12 ? `${hour}a` : hour === 12 ? "12p" : `${hour - 12}p`;
+  return { label, min };
+});
 
 function inRange(block: Block, start: Date, end: Date) {
   const t = new Date(block.startedAt).getTime();
@@ -47,11 +45,13 @@ function totals(blocks: Block[]) {
 export function ReportsView({
   blocks,
   activities,
+  now,
   onExport,
   onEdit,
 }: {
   blocks: Block[];
   activities: Activity[];
+  now: number;
   onExport: () => void;
   onEdit: (block: Block) => void;
 }) {
@@ -91,8 +91,10 @@ export function ReportsView({
         <WeekView
           weekStart={weekStart}
           blocks={weekBlocks}
+          now={now}
           onPrev={() => setAnchor(addDays(weekStart, -7))}
           onNext={() => setAnchor(addDays(weekStart, 7))}
+          onEdit={onEdit}
         />
       ) : null}
       {tab === "day" ? (
@@ -174,17 +176,27 @@ function SummaryStrip({ blocks }: { blocks: Block[] }) {
 function WeekView({
   weekStart,
   blocks,
+  now,
   onPrev,
   onNext,
+  onEdit,
 }: {
   weekStart: Date;
   blocks: Block[];
+  now: number;
   onPrev: () => void;
   onNext: () => void;
+  onEdit: (block: Block) => void;
 }) {
-  const thisWeek = startOfWeek(new Date());
+  const today = new Date(now);
+  const thisWeek = startOfWeek(today);
   const subtitle = sameDay(weekStart, thisWeek) ? "This week" : sameDay(weekStart, addDays(thisWeek, -7)) ? "Last week" : "Week";
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const showNow = days.some((day) => sameDay(day, today));
+  const nowTop = (minutesOfDay(today) / DAY_SPAN) * 100;
+  const totalMs = blocks.reduce((sum, block) => sum + blockDurationMs(block), 0);
+  const averageMs = blocks.length ? totalMs / blocks.length : 0;
+  const legendActivities = [...new Map(blocks.map((block) => [block.activityId, block])).values()];
 
   return (
     <>
@@ -195,19 +207,35 @@ function WeekView({
         onNext={onNext}
         nextDisabled={weekStart.getTime() >= thisWeek.getTime()}
       />
-      <SummaryStrip blocks={blocks} />
-      <div className="card chart">
+      <div className="sum">
+        <div>
+          <div className="v">{formatDuration(totalMs)}</div>
+          <div className="k">good time</div>
+        </div>
+        <div>
+          <div className="v">{blocks.length}</div>
+          <div className="k">blocks logged</div>
+        </div>
+        <div>
+          <div className="v">{formatDuration(averageMs)}</div>
+          <div className="k">average block</div>
+        </div>
+      </div>
+      <div className="card chart week-chart">
         <div className="ttl">
-          <div className="a">When your blocks happened</div>
-          <div className="b">6a – 10p</div>
+          <div className="a">This week, by time of day</div>
+          <div className="b">Tap a block to edit</div>
         </div>
         <div className="plot">
           <div className="week-days">
             {days.map((day) => (
-              <span key={dayKey(day)}>{new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(day)}</span>
+              <span key={dayKey(day)} className={sameDay(day, today) ? "is-today" : ""}>
+                <b>{new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(day)}</b>
+                <small>{day.getDate()}</small>
+              </span>
             ))}
           </div>
-          <div className="week-cols">
+          <div className="week-cols tall">
             {HOURS.map((hour) => {
               const top = `${((hour.min - DAY_START) / DAY_SPAN) * 100}%`;
               return (
@@ -221,22 +249,36 @@ function WeekView({
             })}
             {days.map((day, index) => (
               <div className="dl" key={dayKey(day)} style={{ left: `${(index / 7) * 100}%`, width: `${100 / 7}%` }}>
-                <div className="col" style={{ margin: "0 3px" }}>
-                  {segmentsForDay(blocks, day).map((segment) => (
-                    <div
-                      key={`${segment.id}-${segment.top}`}
-                      className="blk"
-                      style={{
-                        top: `${segment.top}%`,
-                        height: `${segment.height}%`,
-                        background: CATEGORY_BY_ID[segment.category].color,
-                      }}
-                      title={segment.name}
-                    />
-                  ))}
+                <div className="col" style={{ margin: "0 2px" }}>
+                  {segmentsForDay(blocks, day).map((segment) => {
+                    const block = blocks.find((item) => item.id === segment.id);
+                    return (
+                      <button
+                        key={`${segment.id}-${segment.top}`}
+                        type="button"
+                        className="blk iconned"
+                        style={{
+                          top: `${segment.top}%`,
+                          height: `${segment.height}%`,
+                          minHeight: 16,
+                          background: CATEGORY_BY_ID[segment.category].color,
+                        }}
+                        title={block?.activityName ?? segment.name}
+                        aria-label={block?.activityName ?? segment.name}
+                        onClick={() => block && onEdit(block)}
+                      >
+                        <ActivityIcon name={segment.icon} size={11} />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
+            {showNow ? (
+              <div className="now-line" style={{ top: `${nowTop}%` }}>
+                <i />
+              </div>
+            ) : null}
           </div>
         </div>
         <div className="legend">
@@ -247,8 +289,21 @@ function WeekView({
             </span>
           ))}
         </div>
+        {legendActivities.length > 0 ? (
+          <div className="legend symbols">
+            {legendActivities.map((block) => (
+              <span key={block.activityId}>
+                <b style={{ background: CATEGORY_BY_ID[block.category].color }}>
+                  <ActivityIcon name={block.icon} size={11} />
+                </b>
+                {block.activityName}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
       <CategoryBreakdown blocks={blocks} />
+      <ActivityBreakdown blocks={blocks} />
     </>
   );
 }
@@ -256,33 +311,71 @@ function WeekView({
 function segmentsForDay(blocks: Block[], day: Date) {
   const dayStart = startOfDay(day).getTime();
   const dayEnd = addDays(startOfDay(day), 1).getTime();
-  const segments: { id: string; name: string; category: CategoryId; top: number; height: number }[] = [];
+  const segments: { id: string; name: string; icon: string; category: CategoryId; top: number; height: number }[] = [];
   for (const block of blocks) {
     const start = Math.max(new Date(block.startedAt).getTime(), dayStart);
     const end = Math.min(new Date(block.endedAt).getTime(), dayEnd);
     if (end <= start) continue;
     const startMin = minutesOfDay(new Date(start));
     const endMin = end >= dayEnd ? 24 * 60 : minutesOfDay(new Date(end));
-    const clippedStart = Math.max(DAY_START, Math.min(DAY_END, startMin));
-    const clippedEnd = Math.max(DAY_START, Math.min(DAY_END, endMin === 0 && end >= dayEnd ? DAY_END : endMin));
-    if (clippedEnd <= clippedStart && !(startMin < DAY_START && endMin > DAY_START)) {
-      if (endMin <= DAY_START || startMin >= DAY_END) {
-        const edge = startMin >= DAY_END ? 96 : 0;
-        segments.push({
-          id: block.id,
-          name: block.shortName,
-          category: block.category,
-          top: edge,
-          height: 4,
-        });
-      }
-      continue;
-    }
-    const top = ((clippedStart - DAY_START) / DAY_SPAN) * 100;
-    const height = Math.max(4, ((Math.max(clippedEnd, clippedStart + 8) - clippedStart) / DAY_SPAN) * 100);
-    segments.push({ id: block.id, name: block.shortName, category: block.category, top, height: Math.min(height, 100 - top) });
+    const top = (startMin / DAY_SPAN) * 100;
+    const height = Math.max(2.4, ((Math.max(endMin, startMin + 8) - startMin) / DAY_SPAN) * 100);
+    segments.push({
+      id: block.id,
+      name: block.shortName,
+      icon: block.icon,
+      category: block.category,
+      top,
+      height: Math.min(height, 100 - top),
+    });
   }
   return segments;
+}
+
+function ActivityBreakdown({ blocks }: { blocks: Block[] }) {
+  const rows = [...blocks.reduce((map, block) => {
+    const current = map.get(block.activityId) ?? {
+      id: block.activityId,
+      name: block.activityName,
+      icon: block.icon,
+      category: block.category,
+      ms: 0,
+      count: 0,
+    };
+    current.ms += blockDurationMs(block);
+    current.count += 1;
+    map.set(block.activityId, current);
+    return map;
+  }, new Map<string, { id: string; name: string; icon: string; category: CategoryId; ms: number; count: number }>()).values()]
+    .sort((a, b) => b.ms - a.ms);
+  if (rows.length === 0) return null;
+  const max = Math.max(1, ...rows.map((row) => row.ms));
+  return (
+    <div className="card bd">
+      <div className="a">By activity</div>
+      {rows.map((row) => {
+        const color = CATEGORY_BY_ID[row.category];
+        return (
+          <div className="cr" key={row.id}>
+            <div className="ci" style={{ background: `${color.color}22`, color: color.color }}>
+              <ActivityIcon name={row.icon} size={16} />
+            </div>
+            <div className="mid">
+              <div className="top">
+                <span>{row.name}</span>
+                <span className="m">
+                  {formatDuration(row.ms)} · {row.count} {row.count === 1 ? "block" : "blocks"}
+                </span>
+              </div>
+              <div className="bar">
+                <b style={{ width: `${(row.ms / max) * 100}%`, background: color.color }} />
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function CategoryBreakdown({ blocks }: { blocks: Block[] }) {
@@ -296,7 +389,7 @@ function CategoryBreakdown({ blocks }: { blocks: Block[] }) {
   }).filter((row) => row.count > 0);
   const max = Math.max(1, ...rows.map((row) => row.ms));
   const most = [...blocks.reduce((map, block) => {
-    const current = map.get(block.activityId) ?? { name: block.shortName, ms: 0 };
+    const current = map.get(block.activityId) ?? { name: block.activityName, ms: 0 };
     current.ms += blockDurationMs(block);
     map.set(block.activityId, current);
     return map;
@@ -382,7 +475,7 @@ function DayView({
       <div className="card chart">
         <div className="ttl">
           <div className="a">Through the day</div>
-          <div className="b">6a – 10p</div>
+          <div className="b">12a – 12a</div>
         </div>
         <div className="day-plot">
           {HOURS.map((hour) => {

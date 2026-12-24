@@ -48,4 +48,4 @@ export type AppState = {
   hasDemo: boolean;
 };
 
-export type TargetMinutes = 30 | 45 | 60 | null;
+export type TargetMinutes = number | null;

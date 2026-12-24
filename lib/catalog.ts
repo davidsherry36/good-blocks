@@ -24,38 +24,56 @@ export type DefaultActivity = {
   shortName: string;
   category: CategoryId;
   icon: string;
+  defaultMinutes: number;
 };
 
 export const DEFAULT_ACTIVITIES: DefaultActivity[] = [
-  { slug: "workout", name: "Workout", shortName: "Workout", category: "body", icon: "workout" },
-  { slug: "sauna", name: "Sauna", shortName: "Sauna", category: "body", icon: "sauna" },
-  { slug: "walk", name: "Go for a walk", shortName: "Walk", category: "body", icon: "walk" },
-  { slug: "healthy", name: "Eat something healthy", shortName: "Eat healthy", category: "body", icon: "food" },
-  { slug: "smoothie", name: "Eat a smoothie", shortName: "Smoothie", category: "body", icon: "smoothie" },
-  { slug: "unplug", name: "Unplug from my phone", shortName: "Unplug", category: "body", icon: "unplug" },
-  { slug: "date", name: "Plan a date", shortName: "Plan a date", category: "people", icon: "date" },
-  { slug: "parents", name: "Call mom and dad", shortName: "Call parents", category: "people", icon: "parents" },
-  { slug: "call-friend", name: "Call a friend", shortName: "Call a friend", category: "people", icon: "call" },
-  { slug: "text-friend", name: "Text a friend", shortName: "Text a friend", category: "people", icon: "text" },
-  { slug: "whatsapp-add", name: "Add someone to WhatsApp", shortName: "Add on WhatsApp", category: "people", icon: "whatsapp-add" },
-  { slug: "whatsapp-post", name: "Post to WhatsApp community", shortName: "WhatsApp post", category: "people", icon: "whatsapp-post" },
-  { slug: "read", name: "Read or listen to a book", shortName: "Read / Listen", category: "craft", icon: "book" },
-  { slug: "guitar", name: "Practice guitar", shortName: "Practice Guitar", category: "craft", icon: "guitar" },
-  { slug: "content", name: "Create original content", shortName: "Create content", category: "craft", icon: "content" },
+  { slug: "read", name: "Read or listen to a book", shortName: "Read / Listen", category: "craft", icon: "book", defaultMinutes: 30 },
+  { slug: "call-friend", name: "Call a friend", shortName: "Call a friend", category: "people", icon: "call", defaultMinutes: 30 },
+  { slug: "parents", name: "Call mom and dad", shortName: "Call parents", category: "people", icon: "parents", defaultMinutes: 20 },
   {
     slug: "creative-project",
-    name: "Chip away at a start-to-finish creative project",
+    name: "Chip away at a creative project",
     shortName: "Creative Project",
     category: "craft",
     icon: "project",
+    defaultMinutes: 45,
   },
-  { slug: "invest", name: "Buy long-term investments", shortName: "Invest", category: "wealth", icon: "invest" },
-  { slug: "donate", name: "Donate money", shortName: "Donate", category: "wealth", icon: "donate" },
+  { slug: "sauna", name: "Sauna", shortName: "Sauna", category: "body", icon: "sauna", defaultMinutes: 25 },
+  { slug: "workout", name: "Workout", shortName: "Workout", category: "body", icon: "workout", defaultMinutes: 45 },
+  { slug: "walk", name: "Go for a walk", shortName: "Walk", category: "body", icon: "walk", defaultMinutes: 40 },
+  { slug: "healthy", name: "Eat something healthy", shortName: "Eat healthy", category: "body", icon: "food", defaultMinutes: 30 },
+  { slug: "invest", name: "Buy long-term investments", shortName: "Invest", category: "wealth", icon: "invest", defaultMinutes: 20 },
+  { slug: "content", name: "Create original content", shortName: "Create content", category: "craft", icon: "content", defaultMinutes: 45 },
+  { slug: "smoothie", name: "Eat a smoothie", shortName: "Smoothie", category: "body", icon: "smoothie", defaultMinutes: 15 },
+  { slug: "guitar", name: "Practice guitar", shortName: "Practice Guitar", category: "craft", icon: "guitar", defaultMinutes: 30 },
+  { slug: "unplug", name: "Unplug from my phone", shortName: "Unplug", category: "body", icon: "unplug", defaultMinutes: 45 },
+  { slug: "text-friend", name: "Text a friend", shortName: "Text a friend", category: "people", icon: "text", defaultMinutes: 10 },
+  { slug: "whatsapp-add", name: "Add someone to WhatsApp", shortName: "Add on WhatsApp", category: "people", icon: "whatsapp-add", defaultMinutes: 10 },
+  { slug: "whatsapp-post", name: "Post to WhatsApp community", shortName: "WhatsApp post", category: "people", icon: "whatsapp-post", defaultMinutes: 10 },
+  { slug: "donate", name: "Donate money", shortName: "Donate", category: "wealth", icon: "donate", defaultMinutes: 10 },
+  { slug: "date", name: "Plan a date", shortName: "Plan a date", category: "people", icon: "date", defaultMinutes: 30 },
 ];
+
+export const DEFAULT_BY_SLUG = Object.fromEntries(DEFAULT_ACTIVITIES.map((activity) => [activity.slug, activity])) as Record<
+  string,
+  DefaultActivity
+>;
+
+export function defaultMinutesFor(slug: string | null | undefined): number {
+  if (!slug) return 30;
+  return DEFAULT_BY_SLUG[slug]?.defaultMinutes ?? 30;
+}
+
+export function targetFromMinutes(minutes: number): 30 | 45 | 60 | null {
+  if (minutes === 30 || minutes === 45 || minutes === 60) return minutes;
+  return null;
+}
 
 export const DEFAULT_PIN_SLUGS = ["workout", "read", "call-friend", "creative-project", "sauna", "guitar"];
 
-export const TARGETS: { label: string; value: 30 | 45 | 60 | null }[] = [
+export const TARGETS: { label: string; value: number | null }[] = [
+  { label: "15m", value: 15 },
   { label: "30m", value: 30 },
   { label: "45m", value: 45 },
   { label: "60m", value: 60 },

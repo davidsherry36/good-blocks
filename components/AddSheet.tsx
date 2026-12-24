@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { CATEGORY_BY_ID, TARGETS } from "@/lib/catalog";
+import { CATEGORY_BY_ID, TARGETS, defaultMinutesFor, targetFromMinutes } from "@/lib/catalog";
 import { startDictation } from "@/lib/dictate";
-import { combineLocal, toDateInput, toTimeInput } from "@/lib/time";
+import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Activity, TargetMinutes } from "@/lib/types";
 import { ActivityPicker } from "./ActivityPicker";
 import { ClockIcon, CloseIcon, MicIcon, PencilIcon, PlayIcon } from "./Icons";
+import { QuickLog } from "./QuickLog";
+import { TimeField } from "./TimeField";
 
 export function AddSheet({
   activities,
@@ -28,37 +30,30 @@ export function AddSheet({
   const [target, setTarget] = useState<TargetMinutes>(45);
   const [intention, setIntention] = useState("");
   const now = useMemo(() => new Date(), []);
-  const [date, setDate] = useState(toDateInput(now));
-  const [startTime, setStartTime] = useState(toTimeInput(new Date(now.getTime() - 45 * 60_000)));
-  const [endTime, setEndTime] = useState(toTimeInput(now));
+  const [startedAt, setStartedAt] = useState(() => new Date(now.getTime() - 45 * 60_000));
+  const [endedAt, setEndedAt] = useState(now);
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
   const selected = activities.find((activity) => activity.id === activityId) ?? null;
   const accent = selected ? CATEGORY_BY_ID[selected.category].color : "#F2B632";
   const visibleCount = activities.filter((activity) => !activity.archived).length;
+  const valid = endedAt.getTime() > startedAt.getTime();
 
-  function applyDuration(minutes: number) {
-    const start = combineLocal(date, startTime);
-    if (!start) return;
-    const end = new Date(start.getTime() + minutes * 60_000);
-    setEndTime(toTimeInput(end));
-    if (end.getDate() !== start.getDate()) {
-      setLocalError("This block ends the next day.");
-    } else {
-      setLocalError(null);
+  function chooseActivity(id: string) {
+    setActivityId(id);
+    const activity = activities.find((item) => item.id === id);
+    const minutes = defaultMinutesFor(activity?.slug);
+    setTarget(targetFromMinutes(minutes) ?? minutes);
+    if (mode === "manual") {
+      setEndedAt(new Date());
+      setStartedAt(new Date(Date.now() - minutes * 60_000));
     }
   }
 
-  function manualSpan(): { start: Date; end: Date } | null {
-    const start = combineLocal(date, startTime);
-    let end = combineLocal(date, endTime);
-    if (!start || !end) return null;
-    if (end.getTime() <= start.getTime()) end = new Date(end.getTime() + 24 * 60 * 60_000);
-    return { start, end };
+  function applyDuration(minutes: number) {
+    setEndedAt(new Date(startedAt.getTime() + minutes * 60_000));
+    setLocalError(null);
   }
-
-  const span = mode === "manual" ? manualSpan() : null;
-  const overnight = Boolean(span && span.end.getDate() !== span.start.getDate());
 
   return (
     <div className="sheet" role="dialog" aria-label="Add Block">
@@ -72,22 +67,23 @@ export function AddSheet({
             <ClockIcon size={20} />
           </div>
         </div>
-        <div className="seg">
-          <button type="button" className={mode === "timer" ? "on" : ""} onClick={() => setMode("timer")}>
-            <ClockIcon />
-            Timer
-          </button>
-          <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>
-            <PencilIcon />
-            Manual
-          </button>
-        </div>
         <div className="sheet-scroll">
+          <QuickLog activities={activities} busy={busy} onSave={onSaveManual} />
+          <div className="seg">
+            <button type="button" className={mode === "timer" ? "on" : ""} onClick={() => setMode("timer")}>
+              <ClockIcon />
+              Timer
+            </button>
+            <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>
+              <PencilIcon />
+              Manual
+            </button>
+          </div>
           <div className="lbl">
             <div className="a">Activity</div>
             <div className="b">All {visibleCount} · pick one</div>
           </div>
-          <ActivityPicker activities={activities} selectedId={activityId} onSelect={setActivityId} />
+          <ActivityPicker activities={activities} selectedId={activityId} onSelect={chooseActivity} />
 
           {mode === "timer" ? (
             <>
@@ -113,22 +109,23 @@ export function AddSheet({
             <>
               <div className="lbl">
                 <div className="a">When</div>
-                <div className="b">Date and times</div>
+                <div className="b">Tap a time to edit</div>
               </div>
-              <div className="fields">
-                <label className="field">
-                  <span>Date</span>
-                  <input type="date" value={date} max={toDateInput(new Date())} onChange={(event) => setDate(event.target.value)} />
-                </label>
-                <div className="field-row">
-                  <label className="field">
-                    <span>Start</span>
-                    <input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
-                  </label>
-                  <label className="field">
-                    <span>End</span>
-                    <input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} />
-                  </label>
+              <div className="time-card">
+                <TimeField
+                  label="Start Time"
+                  value={startedAt}
+                  onChange={(next) => {
+                    setStartedAt(next);
+                    if (endedAt.getTime() <= next.getTime()) {
+                      setEndedAt(new Date(next.getTime() + defaultMinutesFor(selected?.slug) * 60_000));
+                    }
+                  }}
+                />
+                <TimeField label="End Time" value={endedAt} onChange={setEndedAt} />
+                <div className="time-duration">
+                  Duration {valid ? formatDuration(endedAt.getTime() - startedAt.getTime()) : "—"}
+                  {valid ? ` · ${durationMinutesBetween(startedAt, endedAt)} min` : ""}
                 </div>
               </div>
               <div className="lbl">
@@ -136,13 +133,13 @@ export function AddSheet({
                 <div className="b">Sets the end time</div>
               </div>
               <div className="durs">
-                {[30, 45, 60].map((minutes) => (
+                {[15, 30, 45, 60].map((minutes) => (
                   <button key={minutes} type="button" onClick={() => applyDuration(minutes)}>
                     {minutes}m
                   </button>
                 ))}
               </div>
-              {overnight ? <p className="hint">Ends the next day.</p> : null}
+              {!valid ? <div className="error">End Time needs to be after Start Time.</div> : null}
             </>
           )}
 
@@ -178,22 +175,21 @@ export function AddSheet({
         <button
           className="cta"
           type="button"
-          disabled={busy || !activityId}
+          disabled={busy || !activityId || (mode === "manual" && !valid)}
           onClick={() => {
             if (!activityId) return;
             if (mode === "timer") {
               onStart(activityId, target, intention.trim());
               return;
             }
-            const next = manualSpan();
-            if (!next) {
-              setLocalError("Check the date and times.");
+            if (!valid) {
+              setLocalError("End Time needs to be after Start Time.");
               return;
             }
             onSaveManual({
               activityId,
-              startedAt: next.start.toISOString(),
-              endedAt: next.end.toISOString(),
+              startedAt: startedAt.toISOString(),
+              endedAt: endedAt.toISOString(),
               intention: intention.trim(),
             });
           }}

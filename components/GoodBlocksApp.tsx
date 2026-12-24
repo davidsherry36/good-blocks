@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { api, downloadExport } from "@/lib/client";
 import { timerElapsedMs } from "@/lib/time";
 import type { Activity, AppState, Block, CategoryId, TargetMinutes } from "@/lib/types";
+import { defaultMinutesFor, targetFromMinutes } from "@/lib/catalog";
 import { AddSheet } from "./AddSheet";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
@@ -12,6 +13,7 @@ import { LogView } from "./LogView";
 import { MenuView } from "./MenuView";
 import { PinSheet } from "./PinSheet";
 import { ReportsView } from "./ReportsView";
+import { SaveTimerSheet } from "./SaveTimerSheet";
 
 type Tab = "home" | "log" | "reports" | "menu";
 
@@ -62,7 +64,7 @@ export function GoodBlocksApp() {
   const [state, setState] = useState<AppState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
-  const [sheet, setSheet] = useState<"add" | "pins" | null>(null);
+  const [sheet, setSheet] = useState<"add" | "pins" | "save" | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
   const now = useSyncExternalStore(subscribeClock, getClockSnapshot, getServerClockSnapshot);
   const [intention, setIntention] = useState("");
@@ -209,14 +211,36 @@ export function GoodBlocksApp() {
               setActionError(null);
               setSheet("add");
             }}
-            onStart={(activity) => startActivity(activity.id, 45, "", activity.shortName)}
+            busy={busy}
+            onStart={(activity) =>
+              startActivity(
+                activity.id,
+                targetFromMinutes(defaultMinutesFor(activity.slug)) ?? defaultMinutesFor(activity.slug),
+                "",
+                activity.shortName,
+              )
+            }
             onPause={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }).then(() => undefined))}
             onResume={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }).then(() => undefined))}
             onStop={() => {
               if (timer && timerElapsedMs(timer, Date.now()) < 20_000) setDialog({ kind: "short" });
-              else run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "stop" }) }).then(() => undefined));
+              else setSheet("save");
             }}
             onDiscard={() => setDialog({ kind: "discard" })}
+            onStartedAt={(startedAt) =>
+              run(() =>
+                api("/api/timer", {
+                  method: "POST",
+                  body: JSON.stringify({ action: "startedAt", startedAt: startedAt.toISOString() }),
+                }).then(() => undefined),
+              )
+            }
+            onQuickSave={(input) =>
+              run(async () => {
+                await api("/api/blocks", { method: "POST", body: JSON.stringify(input) });
+                setTab("log");
+              })
+            }
             onFocusTimer={() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
         ) : null}
@@ -225,6 +249,7 @@ export function GoodBlocksApp() {
           <ReportsView
             blocks={state.blocks}
             activities={state.activities}
+            now={now}
             onEdit={setEditing}
             onExport={() => setTab("menu")}
           />
@@ -306,7 +331,26 @@ export function GoodBlocksApp() {
           onSave={(ids) =>
             run(async () => {
               await api("/api/pins", { method: "PUT", body: JSON.stringify({ activityIds: ids }) });
+            })
+          }
+        />
+      ) : null}
+
+      {sheet === "save" && timer ? (
+        <SaveTimerSheet
+          timer={timer}
+          intention={intention}
+          busy={busy}
+          error={actionError}
+          onClose={() => setSheet(null)}
+          onSave={(input) =>
+            run(async () => {
+              await api("/api/timer", {
+                method: "POST",
+                body: JSON.stringify({ action: "stop", ...input }),
+              });
               setSheet(null);
+              setTab("log");
             })
           }
         />
@@ -372,7 +416,7 @@ export function GoodBlocksApp() {
                     type="button"
                     onClick={() => {
                       setDialog(null);
-                      run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "stop" }) }).then(() => undefined));
+                      setSheet("save");
                     }}
                   >
                     Save

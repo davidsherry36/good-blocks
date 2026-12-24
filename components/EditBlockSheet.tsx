@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { startDictation } from "@/lib/dictate";
-import { combineLocal, toDateInput, toTimeInput } from "@/lib/time";
+import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Activity, Block } from "@/lib/types";
 import { ActivityPicker } from "./ActivityPicker";
 import { CloseIcon, MicIcon } from "./Icons";
+import { TimeField } from "./TimeField";
 
 export function EditBlockSheet({
   block,
@@ -24,24 +25,14 @@ export function EditBlockSheet({
   onSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
   onDelete: () => void;
 }) {
-  const start = new Date(block.startedAt);
-  const end = new Date(block.endedAt);
   const [activityId, setActivityId] = useState(block.activityId);
-  const [date, setDate] = useState(toDateInput(start));
-  const [startTime, setStartTime] = useState(toTimeInput(start));
-  const [endTime, setEndTime] = useState(toTimeInput(end));
+  const [startedAt, setStartedAt] = useState(() => new Date(block.startedAt));
+  const [endedAt, setEndedAt] = useState(() => new Date(block.endedAt));
   const [intention, setIntention] = useState(block.intention);
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
   const pickerActivities = activities.filter((activity) => !activity.archived || activity.id === block.activityId);
-
-  function span() {
-    const started = combineLocal(date, startTime);
-    let ended = combineLocal(date, endTime);
-    if (!started || !ended) return null;
-    if (ended.getTime() <= started.getTime()) ended = new Date(ended.getTime() + 24 * 60 * 60_000);
-    return { started, ended };
-  }
+  const valid = endedAt.getTime() > startedAt.getTime();
 
   return (
     <div className="sheet" role="dialog" aria-label="Edit block">
@@ -61,26 +52,19 @@ export function EditBlockSheet({
           <ActivityPicker activities={pickerActivities} selectedId={activityId} onSelect={setActivityId} />
           <div className="lbl">
             <div className="a">When</div>
-            <div className="b">Date and times</div>
+            <div className="b">Tap a time to edit</div>
           </div>
-          <div className="fields">
-            <label className="field">
-              <span>Date</span>
-              <input type="date" value={date} max={toDateInput(new Date())} onChange={(event) => setDate(event.target.value)} />
-            </label>
-            <div className="field-row">
-              <label className="field">
-                <span>Start</span>
-                <input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
-              </label>
-              <label className="field">
-                <span>End</span>
-                <input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} />
-              </label>
+          <div className="time-card">
+            <TimeField label="Start Time" value={startedAt} onChange={setStartedAt} />
+            <TimeField label="End Time" value={endedAt} onChange={setEndedAt} />
+            <div className="time-duration">
+              Duration {valid ? formatDuration(endedAt.getTime() - startedAt.getTime()) : "—"}
+              {valid ? ` · ${durationMinutesBetween(startedAt, endedAt)} min` : ""}
             </div>
           </div>
+          {!valid ? <div className="error">End Time needs to be after Start Time.</div> : null}
           <div className="lbl">
-            <div className="a">Intention</div>
+            <div className="a">Add Details</div>
             <div className="b">Dictate with FluidVoice</div>
           </div>
           <div className="intent-box">
@@ -113,17 +97,16 @@ export function EditBlockSheet({
         <button
           className="cta"
           type="button"
-          disabled={busy}
+          disabled={busy || !valid}
           onClick={() => {
-            const next = span();
-            if (!next) {
-              setLocalError("Check the date and times.");
+            if (!valid) {
+              setLocalError("End Time needs to be after Start Time.");
               return;
             }
             onSave({
               activityId,
-              startedAt: next.started.toISOString(),
-              endedAt: next.ended.toISOString(),
+              startedAt: startedAt.toISOString(),
+              endedAt: endedAt.toISOString(),
               intention: intention.trim(),
             });
           }}

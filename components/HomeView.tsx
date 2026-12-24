@@ -5,8 +5,8 @@ import { CATEGORY_BY_ID } from "@/lib/catalog";
 import {
   formatBannerDate,
   formatClock,
+  formatClockHms,
   formatDuration,
-  formatTime,
   sameDay,
   tileLastLabel,
   timerElapsedMs,
@@ -14,11 +14,14 @@ import {
 } from "@/lib/time";
 import type { Activity, AppState, Timer } from "@/lib/types";
 import { ActivityIcon, GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
+import { QuickLog } from "./QuickLog";
+import { TimeField } from "./TimeField";
 
 export function HomeView({
   state,
   now,
   intention,
+  busy,
   onIntention,
   onOpenMenu,
   onEditPins,
@@ -28,11 +31,14 @@ export function HomeView({
   onResume,
   onStop,
   onDiscard,
+  onStartedAt,
+  onQuickSave,
   onFocusTimer,
 }: {
   state: AppState;
   now: number;
   intention: string;
+  busy: boolean;
   onIntention: (value: string) => void;
   onOpenMenu: () => void;
   onEditPins: () => void;
@@ -42,6 +48,8 @@ export function HomeView({
   onResume: () => void;
   onStop: () => void;
   onDiscard: () => void;
+  onStartedAt: (startedAt: Date) => void;
+  onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
   onFocusTimer: () => void;
 }) {
   const today = new Date(now);
@@ -82,6 +90,8 @@ export function HomeView({
         </div>
       </div>
 
+      <QuickLog activities={state.activities} busy={busy} onSave={onQuickSave} />
+
       {state.timer ? (
         <LiveCard
           timer={state.timer}
@@ -92,18 +102,19 @@ export function HomeView({
           onResume={onResume}
           onStop={onStop}
           onDiscard={onDiscard}
+          onStartedAt={onStartedAt}
         />
       ) : null}
 
       <div className="sec">
         <div className="h">{pinned.length > 0 ? `Your ${pinned.length} pinned` : "Your pinned"}</div>
         <button className="e" type="button" onClick={onEditPins}>
-          Edit
+          Good Blocks
         </button>
       </div>
 
       {pinned.length === 0 ? (
-        <div className="empty-pins">Pin a few activities you reach for. Edit opens the list.</div>
+        <div className="empty-pins">Turn on a few Good Blocks for Home. The Good Blocks button opens the list.</div>
       ) : (
         <div className="grid">
           {pinned.map((activity) => {
@@ -192,6 +203,7 @@ function LiveCard({
   onResume,
   onStop,
   onDiscard,
+  onStartedAt,
 }: {
   timer: Timer;
   now: number;
@@ -201,9 +213,11 @@ function LiveCard({
   onResume: () => void;
   onStop: () => void;
   onDiscard: () => void;
+  onStartedAt: (startedAt: Date) => void;
 }) {
   const color = CATEGORY_BY_ID[timer.category];
   const elapsed = timerElapsedMs(timer, now);
+  const clock = formatClockHms(elapsed);
   const paused = Boolean(timer.pausedAt);
   const targetMs = timer.targetMinutes ? timer.targetMinutes * 60_000 : null;
   const progress = targetMs ? Math.min(100, (elapsed / targetMs) * 100) : 0;
@@ -221,6 +235,14 @@ function LiveCard({
       <div className="wm">
         <ActivityIcon name={timer.icon} size={150} />
       </div>
+      <div className="live-start">
+        <TimeField
+          label="Start Time"
+          value={new Date(timer.startedAt)}
+          onChange={onStartedAt}
+          max={new Date(now)}
+        />
+      </div>
       <div className="row1">
         <div className="circ">
           <ActivityIcon name={timer.icon} size={28} />
@@ -228,13 +250,25 @@ function LiveCard({
         <div>
           <div className="nm">{timer.shortName}</div>
           <div className="sub">
-            {paused ? "Paused" : "Started"} {formatTime(new Date(timer.startedAt))}
+            {paused ? "Paused" : "Timing"}
             {timer.targetMinutes ? ` · ${timer.targetMinutes}m target` : " · Open"}
           </div>
         </div>
-        <div className="time" style={{ color: color.ink }}>
-          <i className={paused ? "paused" : "live-dot"} />
-          {formatClock(elapsed)}
+      </div>
+      <div className="live-clock" aria-live="polite">
+        <div>
+          <b>{clock.hours}</b>
+          <span>HOURS</span>
+        </div>
+        <i>:</i>
+        <div>
+          <b>{clock.minutes}</b>
+          <span>MIN</span>
+        </div>
+        <i>:</i>
+        <div>
+          <b>{clock.seconds}</b>
+          <span>SEC</span>
         </div>
       </div>
       <label className="intent-live">
@@ -243,8 +277,8 @@ function LiveCard({
           ref={area}
           rows={1}
           value={intention}
-          placeholder="Add an intention"
-          aria-label="Intention"
+          placeholder="Add Details"
+          aria-label="Add Details"
           onChange={(event) => onIntention(event.target.value.slice(0, 280))}
         />
       </label>
@@ -275,13 +309,4 @@ function LiveCard({
       </button>
     </div>
   );
-}
-
-export function todaySummary(blocks: AppState["blocks"], now: Date) {
-  const todayBlocks = blocks.filter((block) => sameDay(new Date(block.startedAt), now));
-  return {
-    count: todayBlocks.length,
-    ms: todayBlocks.reduce((sum, block) => sum + blockDurationMs(block), 0),
-    label: formatDuration(todayBlocks.reduce((sum, block) => sum + blockDurationMs(block), 0)),
-  };
 }

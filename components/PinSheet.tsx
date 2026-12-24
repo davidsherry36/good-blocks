@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORY_BY_ID } from "@/lib/catalog";
+import { CATEGORIES, CATEGORY_BY_ID, defaultMinutesFor } from "@/lib/catalog";
 import type { Activity } from "@/lib/types";
 import { ActivityIcon, CloseIcon } from "./Icons";
 
@@ -22,84 +22,83 @@ export function PinSheet({
   const visible = activities.filter((activity) => !activity.archived);
 
   function toggle(id: string) {
-    setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+    const next = selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id];
+    setSelected(next);
+    onSave(next);
   }
 
   function move(id: string, dir: -1 | 1) {
-    setSelected((current) => {
-      const index = current.indexOf(id);
-      const next = index + dir;
-      if (index < 0 || next < 0 || next >= current.length) return current;
-      const copy = [...current];
-      const [item] = copy.splice(index, 1);
-      copy.splice(next, 0, item!);
-      return copy;
-    });
+    const index = selected.indexOf(id);
+    const nextIndex = index + dir;
+    if (index < 0 || nextIndex < 0 || nextIndex >= selected.length) return;
+    const copy = [...selected];
+    const [item] = copy.splice(index, 1);
+    copy.splice(nextIndex, 0, item!);
+    setSelected(copy);
+    onSave(copy);
   }
 
   return (
-    <div className="sheet" role="dialog" aria-label="Edit pins">
+    <div className="sheet" role="dialog" aria-label="Good Blocks">
       <div className="sheet-inner">
         <div className="nav">
           <button className="ghost" type="button" aria-label="Close" onClick={onClose}>
             <CloseIcon />
           </button>
-          <div className="ti">Pinned tiles</div>
+          <div className="ti">Good Blocks</div>
           <div className="ghost" />
         </div>
         <div className="sheet-scroll">
-          <p className="hint">Pinned activities show on Home. Use the arrows to set the order.</p>
-          <div className="menu-card" style={{ marginTop: 10 }}>
-            {selected.length === 0 ? <p>Nothing pinned yet.</p> : null}
-            {selected.map((id) => {
-              const activity = visible.find((item) => item.id === id);
-              if (!activity) return null;
-              const color = CATEGORY_BY_ID[activity.category];
-              return (
-                <div className="pin-row" key={id}>
-                  <button className="check on" type="button" style={{ background: color.color }} onClick={() => toggle(id)} aria-label={`Unpin ${activity.name}`}>
-                    ✓
-                  </button>
-                  <span className="grow">{activity.shortName}</span>
-                  <span className="ord">
-                    <button type="button" aria-label="Move up" onClick={() => move(id, -1)}>
-                      ↑
-                    </button>
-                    <button type="button" aria-label="Move down" onClick={() => move(id, 1)}>
-                      ↓
-                    </button>
-                  </span>
+          <p className="hint">Turn a block on to pin it to Home. All 18 defaults are here, plus any you add.</p>
+          {CATEGORIES.map((category) => {
+            const items = visible.filter((activity) => activity.category === category.id);
+            if (items.length === 0) return null;
+            return (
+              <div className="menu-card" key={category.id} style={{ marginTop: 10 }}>
+                <div className="gh" style={{ color: category.color, display: "flex", gap: 7, alignItems: "center", fontWeight: 800, fontSize: 12, marginBottom: 6 }}>
+                  <i style={{ width: 9, height: 9, borderRadius: 50, background: category.color, display: "block" }} />
+                  {category.name}
                 </div>
-              );
-            })}
-          </div>
-          <div className="menu-card">
-            {visible.map((activity) => {
-              const on = selected.includes(activity.id);
-              const color = CATEGORY_BY_ID[activity.category];
-              return (
-                <div className="pin-row" key={activity.id}>
-                  <button
-                    className={`check${on ? " on" : ""}`}
-                    type="button"
-                    style={on ? { background: color.color } : undefined}
-                    onClick={() => toggle(activity.id)}
-                    aria-label={on ? `Unpin ${activity.name}` : `Pin ${activity.name}`}
-                  >
-                    {on ? "✓" : ""}
-                  </button>
-                  <span style={{ color: color.color, display: "flex" }}>
-                    <ActivityIcon name={activity.icon} size={18} />
-                  </span>
-                  <span className="grow">{activity.name}</span>
-                </div>
-              );
-            })}
-          </div>
+                {items.map((activity) => {
+                  const on = selected.includes(activity.id);
+                  const color = CATEGORY_BY_ID[activity.category];
+                  return (
+                    <div className="pin-row" key={activity.id}>
+                      <span className="pin-ic" style={{ background: color.color }}>
+                        <ActivityIcon name={activity.icon} size={16} />
+                      </span>
+                      <span className="grow">
+                        {activity.name}
+                        <small>{defaultMinutesFor(activity.slug)}m default</small>
+                      </span>
+                      {on ? (
+                        <span className="ord">
+                          <button type="button" aria-label="Move up" onClick={() => move(activity.id, -1)}>
+                            ↑
+                          </button>
+                          <button type="button" aria-label="Move down" onClick={() => move(activity.id, 1)}>
+                            ↓
+                          </button>
+                        </span>
+                      ) : null}
+                      <button
+                        className={`switch${on ? " on" : ""}`}
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        aria-label={`${on ? "Unpin" : "Pin"} ${activity.name}`}
+                        disabled={busy}
+                        onClick={() => toggle(activity.id)}
+                      >
+                        <i />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
-        <button className="cta" type="button" disabled={busy} onClick={() => onSave(selected)}>
-          Save pins
-        </button>
       </div>
     </div>
   );
