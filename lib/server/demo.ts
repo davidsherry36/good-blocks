@@ -62,8 +62,8 @@ export async function loadDemo(owner: string, timeZone: string): Promise<void> {
       if (start.getTime() > Date.now() - 60_000) continue;
       const end = new Date(start.getTime() + sample.durationMin * 60_000);
       await query(
-        `insert into blocks (id, owner, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
-         values ($1, $2, $3, $4, $5, 0, $6, null, 'demo')`,
+        `insert into blocks (id, owner, user_id, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
+         values ($1, $2, $2, $3, $4, $5, 0, $6, null, 'demo')`,
         [randomUUID(), owner, activityId, start.toISOString(), end.toISOString(), sample.intention],
       );
     }

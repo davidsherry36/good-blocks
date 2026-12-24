@@ -1,6 +1,7 @@
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
+    credentials: "include",
     headers: {
       ...(init?.body ? { "content-type": "application/json" } : {}),
       ...(init?.headers ?? {}),
@@ -18,7 +19,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function downloadExport(format: "json" | "csv") {
-  const response = await fetch(`/api/export?format=${format}`, { cache: "no-store" });
+  const response = await fetch(`/api/export?format=${format}`, { cache: "no-store", credentials: "include" });
   if (!response.ok) throw new Error("Could not export your blocks.");
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

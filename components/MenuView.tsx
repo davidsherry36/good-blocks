@@ -19,6 +19,8 @@ export function MenuView({
   onLoadDemo,
   onClearDemo,
   onOpenManifesto,
+  onOpenWalkSettings,
+  onSignOut,
 }: {
   activities: Activity[];
   hasDemo: boolean;
@@ -32,6 +34,8 @@ export function MenuView({
   onLoadDemo: () => void;
   onClearDemo: () => void;
   onOpenManifesto: () => void;
+  onOpenWalkSettings: () => void;
+  onSignOut: () => void;
 }) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState<CategoryId>("body");
@@ -132,6 +136,16 @@ export function MenuView({
       </div>
 
       <div className="menu-card">
+        <h2>Walks</h2>
+        <p>Optional step notes for Go for a walk. Never a quota.</p>
+        <div className="menu-actions">
+          <button className="pill-btn" type="button" onClick={onOpenWalkSettings}>
+            Walk settings
+          </button>
+        </div>
+      </div>
+
+      <div className="menu-card">
         <h2>Your logs</h2>
         <p>Export every saved block as a file you can keep.</p>
         <div className="menu-actions">
@@ -169,6 +183,9 @@ export function MenuView({
       </p>
       <button className="manifesto-link" type="button" onClick={onOpenManifesto}>
         Manifesto
+      </button>
+      <button className="manifesto-link sign-out" type="button" onClick={onSignOut}>
+        Sign out
       </button>
     </div>
   );

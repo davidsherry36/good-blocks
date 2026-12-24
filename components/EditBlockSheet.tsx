@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { startDictation, type DictationHandle } from "@/lib/dictate";
 import { durationMinutesBetween, formatDuration } from "@/lib/time";
+import { isWalkActivity } from "@/lib/catalog";
 import type { Activity, Block } from "@/lib/types";
 import { ActivityPicker } from "./ActivityPicker";
 import { ShapeCustomizer } from "./ShapeCustomizer";
@@ -24,7 +25,7 @@ export function EditBlockSheet({
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  onSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; steps?: number | null }) => void;
   onLook: (activityId: string, shape: string, color: string) => void;
   onDelete: () => void;
 }) {
@@ -32,6 +33,7 @@ export function EditBlockSheet({
   const [startedAt, setStartedAt] = useState(() => new Date(block.startedAt));
   const [endedAt, setEndedAt] = useState(() => new Date(block.endedAt));
   const [intention, setIntention] = useState(block.intention);
+  const [steps, setSteps] = useState(block.steps == null ? "" : String(block.steps));
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
   const dictation = useRef<DictationHandle | null>(null);
@@ -83,6 +85,18 @@ export function EditBlockSheet({
             </div>
           </div>
           {!valid ? <div className="error">End Time needs to be after Start Time.</div> : null}
+          {isWalkActivity(block) || isWalkActivity(selected ?? {}) ? (
+            <label className="field" style={{ margin: "12px 0 0" }}>
+              <span>Steps, optional</span>
+              <input
+                inputMode="numeric"
+                pattern="[0-9]*"
+                placeholder="A quiet note, not a quota"
+                value={steps}
+                onChange={(event) => setSteps(event.target.value.replace(/[^\d]/g, "").slice(0, 6))}
+              />
+            </label>
+          ) : null}
           <div className="lbl">
             <div className="a">Add Details</div>
             <div className="b">Dictate with FluidVoice</div>
@@ -143,6 +157,7 @@ export function EditBlockSheet({
               startedAt: startedAt.toISOString(),
               endedAt: endedAt.toISOString(),
               intention: intention.trim(),
+              steps: steps.trim() === "" ? null : Number(steps),
             });
           }}
         >

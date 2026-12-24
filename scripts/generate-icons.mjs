@@ -39,11 +39,15 @@ function icoFromPngs(pngs) {
 
 await mkdir("public/icons", { recursive: true });
 await png(180, "public/apple-touch-icon.png");
+await png(180, "public/apple-touch-icon-precomposed.png");
 await png(180, "app/apple-icon.png");
 await png(192, "public/icons/icon-192.png");
+await png(192, "public/icon-192.png");
 await png(192, "app/icon.png");
 await png(512, "public/icons/icon-512.png");
+await png(512, "public/icon-512.png");
 await png(32, "public/favicon-32x32.png");
+await png(32, "public/favicon.png");
 await png(64, "public/icons/app-icon-64.png");
 
 const maskBg = await sharp(src).resize(512, 512, { fit: "cover" }).blur(18).ensureAlpha().toBuffer();

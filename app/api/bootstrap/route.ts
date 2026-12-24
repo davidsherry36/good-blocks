@@ -5,7 +5,7 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireViewer(request);
     if (viewer instanceof Response) return viewer;
-    const state = await loadState(ownerKey(viewer), viewer.name, viewerInitial(viewer.name));
+    const state = await loadState(ownerKey(viewer), viewer, viewerInitial(viewer.name));
     return json(state);
   } catch (error) {
     return fail(error, "Could not load your blocks.");

@@ -70,14 +70,20 @@ export async function POST(request: Request) {
       if (body.startedAt != null && !startedAt) return json({ error: "Check the start time." }, 400);
       if (body.endedAt != null && !endedAt) return json({ error: "Check the end time." }, 400);
       if (body.intention != null && intention === null) return json({ error: "That intention is too long." }, 400);
-      const result = await stopTimer(owner, action === "stop", {
+      const stopped = await stopTimer(owner, action === "stop", {
         startedAt: startedAt ?? undefined,
         endedAt: endedAt ?? undefined,
         intention: intention ?? undefined,
       });
-      if (result === "missing") return json({ error: "No block is timing." }, 404);
-      if (result === "invalid") return json({ error: "End time needs to be after start time." }, 400);
-      return json({ ok: true, result });
+      if (stopped.result === "missing") return json({ error: "No block is timing." }, 404);
+      if (stopped.result === "invalid") return json({ error: "End time needs to be after start time." }, 400);
+      return json({
+        ok: true,
+        result: stopped.result,
+        id: stopped.blockId,
+        slug: stopped.slug,
+        activityName: stopped.activityName,
+      });
     }
     return json({ error: "Unknown timer action." }, 400);
   } catch (error) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORIES, CATEGORY_BY_ID } from "@/lib/catalog";
+import { CATEGORIES, CATEGORY_BY_ID, formatSteps, isWalkActivity } from "@/lib/catalog";
 import {
   addDays,
   blockDurationMs,
@@ -367,12 +367,14 @@ function ActivityBreakdown({ blocks }: { blocks: Block[] }) {
       category: block.category,
       ms: 0,
       count: 0,
+      steps: 0,
     };
     current.ms += blockDurationMs(block);
     current.count += 1;
+    current.steps += block.steps ?? 0;
     map.set(block.activityId, current);
     return map;
-  }, new Map<string, { id: string; name: string; icon: string; shape: string; color: string; category: CategoryId; ms: number; count: number }>()).values()]
+  }, new Map<string, { id: string; name: string; icon: string; shape: string; color: string; category: CategoryId; ms: number; count: number; steps: number }>()).values()]
     .sort((a, b) => b.ms - a.ms);
   if (rows.length === 0) return null;
   const max = Math.max(1, ...rows.map((row) => row.ms));
@@ -391,6 +393,7 @@ function ActivityBreakdown({ blocks }: { blocks: Block[] }) {
                 <span>{row.name}</span>
                 <span className="m">
                   {formatDuration(row.ms)} · {row.count} {row.count === 1 ? "block" : "blocks"}
+                  {row.steps > 0 ? ` · ${formatSteps(row.steps)}` : ""}
                 </span>
               </div>
               <div className="bar">
@@ -538,6 +541,9 @@ function DayView({
                 <span className="log-main">
                   <span className="name">{block.activityName}</span>
                   <span className="meta">{formatRange(block.startedAt, block.endedAt)}</span>
+                  {isWalkActivity(block) && formatSteps(block.steps) ? (
+                    <span className="steps">{formatSteps(block.steps)}</span>
+                  ) : null}
                   {block.intention ? <span className="note">{block.intention}</span> : null}
                 </span>
                 <span className="log-dur">{formatDuration(blockDurationMs(block))}</span>
@@ -606,6 +612,9 @@ function ListView({
                 <span className="meta">
                   {formatShortDate(new Date(block.startedAt))} · {formatRange(block.startedAt, block.endedAt)}
                 </span>
+                {isWalkActivity(block) && formatSteps(block.steps) ? (
+                  <span className="steps">{formatSteps(block.steps)}</span>
+                ) : null}
                 {block.intention ? <span className="note">{block.intention}</span> : null}
               </span>
               <span className="log-dur">{formatDuration(blockDurationMs(block))}</span>
@@ -763,6 +772,7 @@ function SummaryView({
         </div>
       </div>
       <ReflectionCard key={weekStartKey} initial={weekReflection} onSave={onSaveReflection} />
+      <WalkStepsSummary blocks={inWindow} />
       <div className="card bd">
         <div className="a">Last done</div>
         {CATEGORIES.map((category) => {
@@ -795,6 +805,20 @@ function SummaryView({
         })}
       </div>
     </>
+  );
+}
+
+function WalkStepsSummary({ blocks }: { blocks: Block[] }) {
+  const walks = blocks.filter((block) => isWalkActivity(block) && block.steps != null);
+  if (walks.length === 0) return null;
+  const total = walks.reduce((sum, block) => sum + (block.steps ?? 0), 0);
+  return (
+    <div className="card bd">
+      <div className="a">Walks, with steps noted</div>
+      <p className="walk-steps-sum">
+        {formatSteps(total)} across {walks.length} {walks.length === 1 ? "walk" : "walks"}. A quiet note, not a target.
+      </p>
+    </div>
   );
 }
 

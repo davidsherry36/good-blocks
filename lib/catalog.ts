@@ -82,6 +82,17 @@ export function targetFromMinutes(minutes: number): 30 | 45 | 60 | null {
 
 export const DEFAULT_PIN_SLUGS = ["workout", "read", "call-friend", "creative-project", "sauna", "guitar"];
 
+export function isWalkActivity(activity: { slug?: string | null; name?: string; shortName?: string; activityName?: string }): boolean {
+  if (activity.slug === "walk") return true;
+  const label = `${activity.name ?? ""} ${activity.shortName ?? ""} ${activity.activityName ?? ""}`.toLowerCase();
+  return /\bwalk\b/.test(label);
+}
+
+export function formatSteps(steps: number | null | undefined): string | null {
+  if (steps == null || !Number.isFinite(steps)) return null;
+  return `${Math.round(steps).toLocaleString("en-US")} steps`;
+}
+
 export const TARGETS: { label: string; value: number | null }[] = [
   { label: "15m", value: 15 },
   { label: "30m", value: 30 },

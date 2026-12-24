@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     if (body instanceof Response) return body;
     const text = asString(body.text ?? "", 280);
     if (!text) return json({ error: "Say or type a short log." }, 400);
-    const state = await loadState(ownerKey(viewer), viewer.name, viewerInitial(viewer.name));
+    const state = await loadState(ownerKey(viewer), viewer, viewerInitial(viewer.name));
     const parsed = parseLogPhrase(text, state.activities);
     return json({
       phrase: parsed.phrase,

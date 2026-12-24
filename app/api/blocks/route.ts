@@ -36,10 +36,10 @@ export async function POST(request: Request) {
     if (!activityId || !startedAt || !endedAt || intention === null) return json({ error: "Check the block details." }, 400);
     const spanError = validSpan(startedAt, endedAt);
     if (spanError) return json({ error: spanError }, 400);
-    const result = await createManualBlock(ownerKey(viewer), { activityId, startedAt, endedAt, intention });
-    if (result === "missing") return json({ error: "That activity is not available." }, 404);
-    if (result === "full") return json({ error: "This log is full." }, 400);
-    return json({ ok: true });
+    const created = await createManualBlock(ownerKey(viewer), { activityId, startedAt, endedAt, intention });
+    if (created.result === "missing") return json({ error: "That activity is not available." }, 404);
+    if (created.result === "full") return json({ error: "This log is full." }, 400);
+    return json({ ok: true, id: created.id, slug: created.slug, activityName: created.activityName });
   } catch (error) {
     return fail(error, "Could not save that block.");
   }

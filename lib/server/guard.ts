@@ -1,16 +1,23 @@
 import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
-import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
+import { authenticateRequest, readBearer, type AuthUser } from "./auth";
 
 const NO_STORE = { "cache-control": "private, no-store" };
 
-export function json(data: unknown, status = 200): Response {
-  return Response.json(data, { status, headers: NO_STORE });
+export type { AuthUser };
+
+export function json(data: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers(NO_STORE);
+  if (extraHeaders) {
+    const extra = new Headers(extraHeaders);
+    extra.forEach((value, key) => headers.append(key, value));
+  }
+  return Response.json(data, { status, headers });
 }
 
-export function ownerKey(identity: VerifiedIdentity): string {
-  return identity.stage === "preview" ? `${identity.sub}:preview` : identity.sub;
+export function ownerKey(user: AuthUser): string {
+  return user.id;
 }
 
 export function viewerInitial(name: string): string {
@@ -18,12 +25,15 @@ export function viewerInitial(name: string): string {
   return trimmed ? trimmed[0]!.toUpperCase() : "D";
 }
 
-export async function requireViewer(request: Request): Promise<VerifiedIdentity | Response> {
-  return requireIdentity(request);
+export async function requireViewer(request: Request): Promise<AuthUser | Response> {
+  const user = await authenticateRequest(request);
+  if (!user) return json({ error: "Sign in to continue." }, 401);
+  return user;
 }
 
 export function rejectCrossSite(request: Request): Response | null {
   if (request.method === "GET" || request.method === "HEAD") return null;
+  if (readBearer(request)) return null;
   const site = request.headers.get("sec-fetch-site");
   if (site === "same-origin" || site === "none") return null;
   if (site) return json({ error: "This request could not be verified." }, 403);
@@ -68,6 +78,16 @@ export function asIso(value: unknown): Date | null {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return date;
+}
+
+export function asSteps(value: unknown): number | null | undefined {
+  if (value === null || value === "") return null;
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 200_000) return value;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    if (parsed >= 0 && parsed <= 200_000) return parsed;
+  }
+  return undefined;
 }
 
 export function fail(error: unknown, message: string): Response {

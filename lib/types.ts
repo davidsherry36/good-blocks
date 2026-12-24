@@ -18,6 +18,7 @@ export type Block = {
   activityId: string;
   activityName: string;
   shortName: string;
+  slug: string | null;
   category: CategoryId;
   icon: string;
   shape: string;
@@ -28,6 +29,7 @@ export type Block = {
   intention: string;
   targetMinutes: number | null;
   source: string;
+  steps: number | null;
 };
 
 export type Timer = {
@@ -46,7 +48,8 @@ export type Timer = {
 };
 
 export type AppState = {
-  viewer: { name: string; initial: string };
+  viewer: { name: string; initial: string; email: string; isOwner: boolean };
+  settings: { autoTrackWalkSteps: boolean; hasApiToken: boolean };
   activities: Activity[];
   pins: string[];
   blocks: Block[];
@@ -54,6 +57,12 @@ export type AppState = {
   hasDemo: boolean;
   weekStart: string;
   weekReflection: string;
+};
+
+export type AuthStatus = {
+  needsSetup: boolean;
+  authenticated: boolean;
+  user: { name: string; email: string; isOwner: boolean } | null;
 };
 
 export type TargetMinutes = number | null;

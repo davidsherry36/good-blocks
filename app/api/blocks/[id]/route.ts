@@ -1,7 +1,8 @@
-import { deleteBlock, updateBlock } from "@/lib/server/data";
+import { deleteBlock, updateBlock, updateBlockSteps } from "@/lib/server/data";
 import {
   asId,
   asIso,
+  asSteps,
   asString,
   fail,
   json,
@@ -32,14 +33,27 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (!blockId) return json({ error: "That block could not be found." }, 404);
     const body = await readJson(request);
     if (body instanceof Response) return body;
+    const owner = ownerKey(viewer);
+
+    if (body.activityId == null && body.startedAt == null && body.endedAt == null && body.intention == null && body.steps !== undefined) {
+      const steps = asSteps(body.steps);
+      if (steps === undefined) return json({ error: "Enter a step count." }, 400);
+      const result = await updateBlockSteps(owner, blockId, steps);
+      if (result === "missing") return json({ error: "That block could not be found." }, 404);
+      return json({ ok: true, steps });
+    }
+
     const activityId = asId(body.activityId);
     const startedAt = asIso(body.startedAt);
     const endedAt = asIso(body.endedAt);
     const intention = asString(body.intention ?? "", 280);
-    if (!activityId || !startedAt || !endedAt || intention === null) return json({ error: "Check the block details." }, 400);
+    const steps = body.steps === undefined ? undefined : asSteps(body.steps);
+    if (!activityId || !startedAt || !endedAt || intention === null || (body.steps !== undefined && steps === undefined)) {
+      return json({ error: "Check the block details." }, 400);
+    }
     const spanError = validSpan(startedAt, endedAt);
     if (spanError) return json({ error: spanError }, 400);
-    const result = await updateBlock(ownerKey(viewer), blockId, { activityId, startedAt, endedAt, intention });
+    const result = await updateBlock(owner, blockId, { activityId, startedAt, endedAt, intention, steps });
     if (result === "missing") return json({ error: "That block could not be found." }, 404);
     return json({ ok: true });
   } catch (error) {

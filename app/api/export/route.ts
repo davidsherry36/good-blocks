@@ -23,10 +23,11 @@ export async function GET(request: Request) {
       pauseMinutes: Math.round((Number(row.pause_ms) || 0) / 60000),
       intention: row.intention ?? "",
       source: row.source,
+      steps: row.steps == null ? null : Number(row.steps),
     }));
 
     if (format === "csv") {
-      const header = ["activity", "category", "startedAt", "endedAt", "durationMinutes", "pauseMinutes", "intention", "source"];
+      const header = ["activity", "category", "startedAt", "endedAt", "durationMinutes", "pauseMinutes", "intention", "source", "steps"];
       const lines = [
         header.join(","),
         ...blocks.map((block) =>
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
             String(block.pauseMinutes),
             csvCell(block.intention),
             csvCell(block.source),
+            block.steps == null ? "" : String(block.steps),
           ].join(","),
         ),
       ];

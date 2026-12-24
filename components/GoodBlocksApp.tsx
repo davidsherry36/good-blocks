@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, downloadExport } from "@/lib/client";
 import { timerElapsedMs } from "@/lib/time";
-import type { Activity, AppState, Block, CategoryId, TargetMinutes } from "@/lib/types";
-import { defaultMinutesFor, targetFromMinutes } from "@/lib/catalog";
+import type { Activity, AppState, AuthStatus, Block, CategoryId, TargetMinutes } from "@/lib/types";
+import { defaultMinutesFor, isWalkActivity, targetFromMinutes } from "@/lib/catalog";
 import { AddSheet } from "./AddSheet";
+import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
 import { HomeIcon, LogIcon, MenuIcon, ReportsIcon } from "./Icons";
@@ -15,6 +16,8 @@ import { MenuView } from "./MenuView";
 import { PinSheet } from "./PinSheet";
 import { ReportsView } from "./ReportsView";
 import { SaveTimerSheet } from "./SaveTimerSheet";
+import { WalkPrompt } from "./WalkPrompt";
+import { WalkSettingsSheet } from "./WalkSettingsSheet";
 
 type Tab = "home" | "log" | "reports" | "menu" | "manifesto";
 
@@ -63,9 +66,12 @@ type Dialog =
 
 export function GoodBlocksApp() {
   const [state, setState] = useState<AppState | null>(null);
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
-  const [sheet, setSheet] = useState<"add" | "pins" | "save" | null>(null);
+  const [sheet, setSheet] = useState<"add" | "pins" | "save" | "walk" | null>(null);
+  const [walkPrompt, setWalkPrompt] = useState<{ blockId: string } | null>(null);
+  const [issuedToken, setIssuedToken] = useState<string | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
   const now = useSyncExternalStore(subscribeClock, getClockSnapshot, getServerClockSnapshot);
   const [intention, setIntention] = useState("");
@@ -77,17 +83,53 @@ export function GoodBlocksApp() {
   const toastTimer = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
-    const next = await api<AppState>("/api/bootstrap");
-    setState(next);
-    setLoadError(null);
-    if (!intentionDirty.current) setIntention(next.timer?.intention ?? "");
-    return next;
+    try {
+      const next = await api<AppState>("/api/bootstrap");
+      setState(next);
+      setAuth({
+        needsSetup: false,
+        authenticated: true,
+        user: { name: next.viewer.name, email: next.viewer.email, isOwner: next.viewer.isOwner },
+      });
+      setLoadError(null);
+      if (!intentionDirty.current) setIntention(next.timer?.intention ?? "");
+      return next;
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      if (status === 401) {
+        setState(null);
+        const nextAuth = await api<AuthStatus>("/api/auth/status");
+        setAuth(nextAuth);
+        return null;
+      }
+      throw error;
+    }
   }, []);
+
+  const loadAuth = useCallback(async () => {
+    const status = await api<AuthStatus>("/api/auth/status");
+    setAuth(status);
+    if (!status.authenticated) {
+      setState(null);
+      setLoadError(null);
+      return status;
+    }
+    await refresh();
+    return status;
+  }, [refresh]);
 
   useEffect(() => {
     let cancelled = false;
-    api<AppState>("/api/bootstrap")
-      .then((next) => {
+    api<AuthStatus>("/api/auth/status")
+      .then(async (status) => {
+        if (cancelled) return;
+        setAuth(status);
+        if (!status.authenticated) {
+          setState(null);
+          setLoadError(null);
+          return;
+        }
+        const next = await api<AppState>("/api/bootstrap");
         if (cancelled) return;
         setState(next);
         setLoadError(null);
@@ -104,7 +146,7 @@ export function GoodBlocksApp() {
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") refresh().catch(() => undefined);
+      if (document.visibilityState === "visible" && state) refresh().catch(() => undefined);
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
@@ -112,7 +154,7 @@ export function GoodBlocksApp() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [refresh]);
+  }, [refresh, state]);
 
   useEffect(() => {
     if (!intentionDirty.current || !state?.timer) return;
@@ -150,6 +192,15 @@ export function GoodBlocksApp() {
     }
   }
 
+  function maybePromptWalk(
+    saved: { id?: string | null; slug?: string | null; activityName?: string | null },
+    autoTrack: boolean,
+  ) {
+    if (!saved.id || autoTrack) return;
+    if (!isWalkActivity({ slug: saved.slug, name: saved.activityName ?? "", activityName: saved.activityName ?? "" })) return;
+    setWalkPrompt({ blockId: saved.id });
+  }
+
   async function startActivity(activityId: string, target: TargetMinutes, note: string, name: string) {
     try {
       setBusy(true);
@@ -176,6 +227,10 @@ export function GoodBlocksApp() {
     }
   }
 
+  if (auth && !auth.authenticated) {
+    return <AuthView needsSetup={auth.needsSetup} onSignedIn={() => loadAuth().then(() => undefined)} />;
+  }
+
   if (!state || now === 0) {
     return (
       <>
@@ -184,7 +239,7 @@ export function GoodBlocksApp() {
           <div className="loading">{loadError ?? "Opening your blocks…"}</div>
           {loadError ? (
             <div style={{ textAlign: "center" }}>
-              <button className="pill-btn lime" type="button" onClick={() => refresh().catch(() => undefined)}>
+              <button className="pill-btn lime" type="button" onClick={() => loadAuth().catch(() => undefined)}>
                 Try again
               </button>
             </div>
@@ -241,8 +296,12 @@ export function GoodBlocksApp() {
             }
             onQuickSave={(input) =>
               run(async () => {
-                await api("/api/blocks", { method: "POST", body: JSON.stringify(input) });
+                const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
+                  method: "POST",
+                  body: JSON.stringify(input),
+                });
                 setTab("log");
+                maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
               }, "Block logged")
             }
             onFocusTimer={() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -306,6 +365,24 @@ export function GoodBlocksApp() {
               run(() => api("/api/demo", { method: "POST", body: JSON.stringify({ action: "clear" }) }).then(() => undefined))
             }
             onOpenManifesto={() => setTab("manifesto")}
+            onOpenWalkSettings={() => setSheet("walk")}
+            onSignOut={() => {
+              void (async () => {
+                setBusy(true);
+                try {
+                  await api("/api/auth/logout", { method: "POST", body: JSON.stringify({}) });
+                  setState(null);
+                  setWalkPrompt(null);
+                  setIssuedToken(null);
+                  setTab("home");
+                  await loadAuth();
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : "Could not sign out.");
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            }}
           />
         ) : null}
         {tab === "manifesto" ? <ManifestoView onBack={() => setTab("menu")} /> : null}
@@ -345,9 +422,13 @@ export function GoodBlocksApp() {
           }}
           onSaveManual={(input) =>
             run(async () => {
-              await api("/api/blocks", { method: "POST", body: JSON.stringify(input) });
+              const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
+                method: "POST",
+                body: JSON.stringify(input),
+              });
               setSheet(null);
               setTab("log");
+              maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
             }, "Block logged")
           }
         />
@@ -376,12 +457,13 @@ export function GoodBlocksApp() {
           onClose={() => setSheet(null)}
           onSave={(input) =>
             run(async () => {
-              await api("/api/timer", {
+              const saved = await api<{ id: string | null; slug: string | null; activityName: string | null }>("/api/timer", {
                 method: "POST",
                 body: JSON.stringify({ action: "stop", ...input }),
               });
               setSheet(null);
               setTab("log");
+              maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
             }, "Block saved")
           }
         />
@@ -549,7 +631,61 @@ export function GoodBlocksApp() {
         </div>
       ) : null}
 
-      {toast ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
+      {sheet === "walk" ? (
+        <WalkSettingsSheet
+          autoTrack={state.settings.autoTrackWalkSteps}
+          hasApiToken={state.settings.hasApiToken}
+          issuedToken={issuedToken}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onToggle={(enabled) =>
+            run(() =>
+              api("/api/settings", {
+                method: "PATCH",
+                body: JSON.stringify({ autoTrackWalkSteps: enabled }),
+              }).then(() => undefined),
+            )
+          }
+          onIssueToken={() =>
+            run(async () => {
+              const result = await api<{ apiToken?: string }>("/api/settings", {
+                method: "PATCH",
+                body: JSON.stringify({ issueApiToken: true, autoTrackWalkSteps: true }),
+              });
+              if (result.apiToken) setIssuedToken(result.apiToken);
+            })
+          }
+        />
+      ) : null}
+
+      {walkPrompt ? (
+        <WalkPrompt
+          busy={busy}
+          onEnableSync={() => {
+            setWalkPrompt(null);
+            setSheet("walk");
+            run(async () => {
+              const result = await api<{ apiToken?: string }>("/api/settings", {
+                method: "PATCH",
+                body: JSON.stringify({ issueApiToken: true, autoTrackWalkSteps: true }),
+              });
+              if (result.apiToken) setIssuedToken(result.apiToken);
+            });
+          }}
+          onSaveSteps={(steps) =>
+            run(async () => {
+              await api(`/api/entries/${walkPrompt.blockId}/steps`, {
+                method: "PATCH",
+                body: JSON.stringify({ steps }),
+              });
+              setWalkPrompt(null);
+            }, "Steps saved")
+          }
+          onDismiss={() => setWalkPrompt(null)}
+        />
+      ) : null}
+
+      {toast && !walkPrompt ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSteps, isWalkActivity } from "@/lib/catalog";
 import { blockDurationMs, dayKey, formatDuration, formatRange, formatShortDate, sameDay } from "@/lib/time";
 import type { Block } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
@@ -39,6 +40,9 @@ export function LogView({ blocks, onEdit }: { blocks: Block[]; onEdit: (block: B
                     <span className="log-main">
                       <span className="name">{block.activityName}</span>
                       <span className="meta">{formatRange(block.startedAt, block.endedAt)}</span>
+                      {isWalkActivity(block) && formatSteps(block.steps) ? (
+                        <span className="steps">{formatSteps(block.steps)}</span>
+                      ) : null}
                       {block.intention ? <span className="note">{block.intention}</span> : null}
                     </span>
                     <span className="log-dur">{formatDuration(blockDurationMs(block))}</span>
