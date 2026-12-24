@@ -11,6 +11,7 @@ export const BLOCK_SHAPES = [
   "wedge",
   "l-block",
   "capsule",
+  "embrace",
 ] as const;
 
 export type BlockShape = (typeof BLOCK_SHAPES)[number];
@@ -39,6 +40,7 @@ const LEGACY_SHAPES: Record<string, BlockShape> = {
   petal: "pillar",
   horizon: "slab",
   spiral: "l-block",
+  embrace: "embrace",
   pillar: "pillar",
   slab: "slab",
   pair: "pair",

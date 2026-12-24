@@ -119,13 +119,33 @@ function mapTimer(row: TimerRow): Timer {
 }
 
 async function syncDefaultActivities(owner: string): Promise<void> {
-  for (const activity of DEFAULT_ACTIVITIES) {
+  for (const [index, activity] of DEFAULT_ACTIVITIES.entries()) {
     await sql(
       `update activities
        set name = $3, short_name = $4, category = $5, icon = $6
        where owner = $1 and slug = $2 and custom = false`,
       [owner, activity.slug, activity.name, activity.shortName, activity.category, activity.icon],
     );
+    const existing = await sql<{ id: string }>(
+      "select id from activities where owner = $1 and slug = $2",
+      [owner, activity.slug],
+    );
+    if (existing.length > 0) continue;
+    const inserted = await sql<{ id: string }>(
+      `insert into activities (id, owner, user_id, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
+       values ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, false, false, $10)
+       on conflict do nothing
+       returning id`,
+      [randomUUID(), owner, activity.slug, activity.name, activity.shortName, activity.category, activity.icon, activity.shape, activity.color, index],
+    );
+    if (inserted[0] && DEFAULT_PIN_SLUGS.includes(activity.slug)) {
+      await sql(
+        `insert into pins (owner, user_id, activity_id, position)
+         values ($1, $1, $2, coalesce((select max(position) + 1 from pins where owner = $1), 0))
+         on conflict do nothing`,
+        [owner, inserted[0].id],
+      );
+    }
   }
 }
 

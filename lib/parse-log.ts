@@ -32,6 +32,15 @@ const ALIASES: Record<string, string[]> = {
   "whatsapp-post": ["post to whatsapp community", "posted to whatsapp", "whatsapp community", "whatsapp post"],
   donate: ["donate money", "donated money", "donation", "charity", "donated", "donate"],
   date: ["plan a date", "planned a date", "planning a date", "date night", "date"],
+  "with-baby": [
+    "with baby no phone",
+    "phone free with baby",
+    "phone-free with baby",
+    "baby no phone",
+    "time with baby",
+    "with baby",
+    "penny",
+  ],
 };
 
 const WORD_VALUE: Record<string, number> = {

@@ -12,6 +12,17 @@ type Form = {
 
 function formFor(shape: BlockShape): Form {
   switch (shape) {
+    case "embrace":
+      return {
+        face: "M18 100V48c0-22 16-36 42-36s42 14 42 36v52c0 6-5 10-11 10H29c-6 0-11-4-11-10z",
+        wall: "M18 104V52c0-22 16-36 42-36s42 14 42 36v52c0 6-5 10-11 10H29c-6 0-11-4-11-10z",
+        grooves: [
+          "M32 94V52c0-16 12-28 28-28s28 12 28 28v42",
+          "M44 94V56c0-10 7-18 16-18s16 8 16 18v38",
+          "M54 94V62c0-5 3-9 6-9s6 4 6 9v32",
+        ],
+        sheen: { cx: 46, cy: 34, rx: 24, ry: 16 },
+      };
     case "arch":
       return {
         face: "M26 104V46c0-26 15-42 34-42s34 16 34 42v58c0 6-5 10-11 10H37c-6 0-11-4-11-10z",
@@ -111,30 +122,30 @@ function Groove({ d, color }: { d: string; color: string }) {
       <path
         d={d}
         fill="none"
-        stroke={shadeHex(color, -38)}
-        strokeWidth="7.2"
+        stroke={shadeHex(color, -52)}
+        strokeWidth="11"
         strokeLinecap="round"
         strokeLinejoin="round"
-        opacity="0.26"
-        transform="translate(-0.9 -0.9)"
+        opacity="0.42"
+        transform="translate(-1.6 -1.7)"
       />
       <path
         d={d}
         fill="none"
-        stroke="rgba(255,252,246,0.7)"
-        strokeWidth="3.6"
+        stroke={shadeHex(color, -28)}
+        strokeWidth="7.4"
         strokeLinecap="round"
         strokeLinejoin="round"
-        transform="translate(1.1 1.1)"
+        opacity="0.78"
       />
       <path
         d={d}
         fill="none"
-        stroke={shadeHex(color, -14)}
-        strokeWidth="1.8"
+        stroke="rgba(255,248,236,0.88)"
+        strokeWidth="3.8"
         strokeLinecap="round"
         strokeLinejoin="round"
-        opacity="0.34"
+        transform="translate(1.7 1.8)"
       />
     </g>
   );
@@ -160,10 +171,11 @@ export function BlockShape3D({
   const uid = useId().replace(/:/g, "");
   const form = formFor(resolveShape(shape));
   const glaze = color || "#9FDCD5";
-  const hi = shadeHex(glaze, 42);
-  const mid = shadeHex(glaze, 8);
-  const deep = shadeHex(glaze, -26);
-  const wall = shadeHex(glaze, -34);
+  const hi = shadeHex(glaze, 58);
+  const mid = shadeHex(glaze, 16);
+  const deep = shadeHex(glaze, -34);
+  const wall = shadeHex(glaze, -46);
+  const lip = shadeHex(glaze, -28);
   const w = width ?? size;
   const h = height ?? size;
 
@@ -172,37 +184,44 @@ export function BlockShape3D({
       className={`block-shape${building ? " building" : ""}`}
       width={w}
       height={h}
-      viewBox="0 0 120 120"
+      viewBox="0 0 124 128"
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={`${uid}-glaze`} cx="32%" cy="24%" r="78%">
+        <radialGradient id={`${uid}-glaze`} cx="28%" cy="20%" r="82%">
           <stop offset="0%" stopColor={hi} />
-          <stop offset="36%" stopColor={mid} />
-          <stop offset="74%" stopColor={glaze} />
+          <stop offset="28%" stopColor={mid} />
+          <stop offset="68%" stopColor={glaze} />
           <stop offset="100%" stopColor={deep} />
         </radialGradient>
-        <radialGradient id={`${uid}-sheen`} cx="30%" cy="22%" r="48%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.7" />
-          <stop offset="55%" stopColor="#ffffff" stopOpacity="0.14" />
+        <radialGradient id={`${uid}-sheen`} cx="28%" cy="18%" r="46%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.82" />
+          <stop offset="48%" stopColor="#fff8ee" stopOpacity="0.22" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={`${uid}-bevel`} x1="0.12" y1="0.08" x2="0.92" y2="0.96">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.26" />
-          <stop offset="46%" stopColor="#ffffff" stopOpacity="0" />
-          <stop offset="100%" stopColor={shadeHex(glaze, -42)} stopOpacity="0.3" />
+        <linearGradient id={`${uid}-bevel`} x1="0.08" y1="0.04" x2="0.96" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.34" />
+          <stop offset="42%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="100%" stopColor={shadeHex(glaze, -56)} stopOpacity="0.42" />
+        </linearGradient>
+        <linearGradient id={`${uid}-lip`} x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0%" stopColor={lip} />
+          <stop offset="100%" stopColor={wall} />
         </linearGradient>
         <clipPath id={`${uid}-clip`}>
           <path d={form.face} />
         </clipPath>
-        <filter id={`${uid}-soft`} x="-28%" y="-22%" width="156%" height="164%">
-          <feDropShadow dx="0" dy="3.4" stdDeviation="2.5" floodColor="#6a4a2c" floodOpacity="0.2" />
+        <filter id={`${uid}-cast`} x="-40%" y="-30%" width="190%" height="190%">
+          <feDropShadow dx="3.2" dy="6.4" stdDeviation="3.4" floodColor="#7a5430" floodOpacity={shadow ? 0.3 : 0.22} />
         </filter>
       </defs>
-      {shadow ? <ellipse cx="62" cy="114" rx="36" ry="6" fill="rgba(120, 82, 46, 0.16)" /> : null}
-      <g filter={shadow ? `url(#${uid}-soft)` : undefined}>
-        <path d={form.wall} fill={wall} />
+      <ellipse cx="68" cy="118" rx="40" ry="7.5" fill="rgba(122, 84, 48, 0.16)" />
+      <ellipse cx="62" cy="114" rx="30" ry="4.6" fill="rgba(58, 38, 22, 0.28)" />
+      <g filter={`url(#${uid}-cast)`}>
+        <g transform="translate(2.6 7.4)">
+          <path d={form.face} fill={`url(#${uid}-lip)`} />
+        </g>
         <path d={form.face} fill={`url(#${uid}-glaze)`} />
         <g clipPath={`url(#${uid}-clip)`}>
           <ellipse
@@ -217,7 +236,7 @@ export function BlockShape3D({
             <Groove key={d} d={d} color={glaze} />
           ))}
         </g>
-        <path d={form.face} fill="none" stroke="rgba(255,250,242,0.42)" strokeWidth="1.6" />
+        <path d={form.face} fill="none" stroke="rgba(255,250,242,0.55)" strokeWidth="1.8" />
       </g>
     </svg>
   );

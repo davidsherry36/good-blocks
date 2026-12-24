@@ -58,6 +58,7 @@ export const DEFAULT_ACTIVITIES: DefaultActivity[] = [
   { slug: "whatsapp-post", name: "Post to WhatsApp community", shortName: "WhatsApp post", category: "people", icon: "whatsapp-post", shape: "arch", color: "#C1B1D8", defaultMinutes: 10 },
   { slug: "donate", name: "Donate money", shortName: "Donate", category: "wealth", icon: "donate", shape: "dome", color: "#7FD3B9", defaultMinutes: 10 },
   { slug: "date", name: "Plan a date", shortName: "Plan a date", category: "people", icon: "date", shape: "pair", color: "#FC9F7E", defaultMinutes: 30 },
+  { slug: "with-baby", name: "With baby, no phone", shortName: "With baby", category: "people", icon: "baby", shape: "embrace", color: "#E8A8A4", defaultMinutes: 30 },
 ];
 
 export const DEFAULT_BY_SLUG = Object.fromEntries(DEFAULT_ACTIVITIES.map((activity) => [activity.slug, activity])) as Record<
@@ -80,7 +81,7 @@ export function targetFromMinutes(minutes: number): 30 | 45 | 60 | null {
   return null;
 }
 
-export const DEFAULT_PIN_SLUGS = ["workout", "read", "call-friend", "creative-project", "sauna", "guitar"];
+export const DEFAULT_PIN_SLUGS = ["workout", "read", "call-friend", "creative-project", "sauna", "guitar", "with-baby"];
 
 export function isWalkActivity(activity: { slug?: string | null; name?: string; shortName?: string; activityName?: string }): boolean {
   if (activity.slug === "walk") return true;
