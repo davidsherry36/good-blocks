@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ACTIVITIES, DEFAULT_PIN_SLUGS } from "../catalog";
+import { dayKey, startOfWeek } from "../time";
 import type { Activity, AppState, Block, CategoryId, Timer } from "../types";
 import { sql, withTransaction, type QueryFn } from "./db";
 
@@ -175,6 +176,11 @@ export async function loadState(owner: string, viewerName: string, initial: stri
     [owner],
   );
   const mappedBlocks = blocks.map(mapBlock);
+  const weekStart = dayKey(startOfWeek(new Date()));
+  const reflections = await sql<{ note: string }>(
+    "select note from week_reflections where owner = $1 and week_start = $2",
+    [owner, weekStart],
+  );
   return {
     viewer: { name: viewerName, initial },
     activities: activities.map(mapActivity),
@@ -182,7 +188,18 @@ export async function loadState(owner: string, viewerName: string, initial: stri
     blocks: mappedBlocks,
     timer: timers[0] ? mapTimer(timers[0]) : null,
     hasDemo: mappedBlocks.some((block) => block.source === "demo"),
+    weekStart,
+    weekReflection: reflections[0]?.note ?? "",
   };
+}
+
+export async function saveWeekReflection(owner: string, weekStart: string, note: string): Promise<void> {
+  await sql(
+    `insert into week_reflections (owner, week_start, note, updated_at)
+     values ($1, $2, $3, now())
+     on conflict (owner, week_start) do update set note = excluded.note, updated_at = now()`,
+    [owner, weekStart, note],
+  );
 }
 
 async function ownedActivity(query: QueryFn, owner: string, activityId: string, allowArchived = false) {

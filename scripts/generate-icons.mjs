@@ -1,25 +1,55 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 
-const mark = (pad) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#8CC63F"/>
-  <g transform="translate(${pad} ${pad}) scale(${(512 - pad * 2) / 512})">
-    <rect x="128" y="128" width="256" height="256" rx="58" fill="none" stroke="#ffffff" stroke-width="28"/>
-    <path d="M186 262 l52 52 96-112" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-</svg>`;
+const svg = await readFile("public/favicon.svg");
 
-async function png(svg, size, file) {
-  await sharp(Buffer.from(svg)).resize(size, size).png().toFile(file);
+async function png(size, file) {
+  await sharp(svg).resize(size, size).png().toFile(file);
+}
+
+function icoFromPngs(pngs) {
+  const count = pngs.length;
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(count, 4);
+  const entries = [];
+  let offset = 6 + count * 16;
+  for (const png of pngs) {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(png.size === 256 ? 0 : png.size, 0);
+    entry.writeUInt8(png.size === 256 ? 0 : png.size, 1);
+    entry.writeUInt8(0, 2);
+    entry.writeUInt8(0, 3);
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt16LE(32, 6);
+    entry.writeUInt32LE(png.buffer.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    entries.push(entry);
+    offset += png.buffer.length;
+  }
+  return Buffer.concat([header, ...entries, ...pngs.map((png) => png.buffer)]);
 }
 
 await mkdir("public/icons", { recursive: true });
-await png(mark(0), 192, "public/icons/icon-192.png");
-await png(mark(0), 512, "public/icons/icon-512.png");
-await png(mark(56), 512, "public/icons/icon-512-maskable.png");
-await png(mark(0), 180, "public/apple-touch-icon.png");
-await png(mark(0), 180, "app/apple-icon.png");
-await png(mark(0), 64, "app/icon.png");
-await png(mark(0), 32, "app/favicon.ico");
+await png(32, "public/favicon-32x32.png");
+await png(180, "public/apple-touch-icon.png");
+await png(180, "app/apple-icon.png");
+await png(192, "public/icons/icon-192.png");
+await png(512, "public/icons/icon-512.png");
+await sharp(svg)
+  .resize(360, 360)
+  .extend({ top: 76, bottom: 76, left: 76, right: 76, background: "#2C3330" })
+  .png()
+  .toFile("public/icons/icon-512-maskable.png");
+await png(64, "app/icon.png");
+
+const ico16 = await sharp(svg).resize(16, 16).png().toBuffer();
+const ico32 = await sharp(svg).resize(32, 32).png().toBuffer();
+const ico = icoFromPngs([
+  { size: 16, buffer: ico16 },
+  { size: 32, buffer: ico32 },
+]);
+await writeFile("public/favicon.ico", ico);
+await writeFile("app/favicon.ico", ico);
 console.log("icons written");

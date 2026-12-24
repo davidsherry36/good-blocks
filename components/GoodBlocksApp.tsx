@@ -250,8 +250,18 @@ export function GoodBlocksApp() {
             blocks={state.blocks}
             activities={state.activities}
             now={now}
+            weekStartKey={state.weekStart}
+            weekReflection={state.weekReflection}
             onEdit={setEditing}
             onExport={() => setTab("menu")}
+            onSaveReflection={(note) =>
+              run(() =>
+                api("/api/reflection", {
+                  method: "PUT",
+                  body: JSON.stringify({ weekStart: state.weekStart, note }),
+                }).then(() => undefined),
+              )
+            }
           />
         ) : null}
         {tab === "menu" ? (

@@ -45,7 +45,7 @@ export function QuickLog({
         <input
           ref={input}
           value={text}
-          placeholder='Quick log, like "Sauna 25 min at 7:30am"'
+          placeholder="Quick log a block, or tap the mic"
           aria-label="Quick log"
           onChange={(event) => applyText(event.target.value.slice(0, 280))}
         />

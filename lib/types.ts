@@ -46,6 +46,8 @@ export type AppState = {
   blocks: Block[];
   timer: Timer | null;
   hasDemo: boolean;
+  weekStart: string;
+  weekReflection: string;
 };
 
 export type TargetMinutes = number | null;

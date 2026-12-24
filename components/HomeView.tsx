@@ -13,7 +13,7 @@ import {
   blockDurationMs,
 } from "@/lib/time";
 import type { Activity, AppState, Timer } from "@/lib/types";
-import { ActivityIcon, GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
+import { ActivityIcon, BrandMark, GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
 import { QuickLog } from "./QuickLog";
 import { TimeField } from "./TimeField";
 
@@ -66,8 +66,11 @@ export function HomeView({
     <div className="screen home">
       <div className="hdr">
         <div className="who">
-          <div className="avatar">{state.viewer.initial}</div>
-          <div className="brand">Good Blocks</div>
+          <BrandMark size={34} />
+          <div className="brand-lockup">
+            <div className="brand">Good Blocks</div>
+            <div className="tagline">Build a good life, one block at a time.</div>
+          </div>
         </div>
         <button className="icon-btn" type="button" aria-label="Settings" onClick={onOpenMenu}>
           <GearIcon />

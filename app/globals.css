@@ -1,19 +1,21 @@
 :root {
-  --bg: #f4f7f6;
-  --ink: #33475b;
-  --ink-soft: #5b6b78;
-  --muted: #8a97a1;
-  --faint: #a3adb5;
-  --line: #eef1f2;
+  --bg: #faf9f6;
+  --ink: #2c3330;
+  --ink-soft: #5b645f;
+  --muted: #8a918c;
+  --faint: #a7aea9;
+  --line: #eeeae3;
   --card: #ffffff;
   --lime: #8cc63f;
   --lime-2: #9bd04b;
-  --cyan: #2fc3de;
-  --coral: #f2705a;
-  --gold: #f2b632;
-  --purple: #8e6bd1;
-  --shadow: 0 1px 4px rgba(30, 50, 70, 0.07);
+  --cyan: #0ea5c6;
+  --coral: #ef6347;
+  --gold: #e09f1f;
+  --purple: #7a5af8;
+  --shadow: 0 1px 4px rgba(44, 51, 48, 0.07);
   --phone: 430px;
+  --font-sans: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
+  --font-serif: "Fraunces", "Instrument Serif", Georgia, serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -21,9 +23,9 @@
 html, body { min-height: 100%; }
 
 body {
-  background: #e7efec;
+  background: #efece4;
   color: var(--ink);
-  font-family: inherit;
+  font-family: var(--font-sans), "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -35,7 +37,7 @@ input, textarea, select { font-size: 16px; }
 .page-dots {
   position: fixed;
   inset: 0;
-  background-image: radial-gradient(rgba(120, 150, 160, 0.16) 1.1px, transparent 1.2px);
+  background-image: radial-gradient(rgba(140, 128, 104, 0.16) 1.1px, transparent 1.2px);
   background-size: 14px 14px;
   pointer-events: none;
 }
@@ -48,7 +50,7 @@ input, textarea, select { font-size: 16px; }
   min-height: 100dvh;
   margin: 0 auto;
   background-color: var(--bg);
-  background-image: radial-gradient(rgba(120, 150, 160, 0.16) 1.1px, transparent 1.2px);
+  background-image: radial-gradient(rgba(140, 128, 104, 0.16) 1.1px, transparent 1.2px);
   background-size: 14px 14px;
 }
 
@@ -93,8 +95,11 @@ input, textarea, select { font-size: 16px; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
-.brand { font-weight: 800; font-size: 19px; }
-.page-title { font-size: 22px; font-weight: 800; }
+.brand-lockup { display: flex; flex-direction: column; gap: 1px; }
+.brand { font-family: var(--font-serif), "Fraunces", "Instrument Serif", Georgia, serif; font-weight: 700; font-size: 22px; letter-spacing: -0.02em; }
+.tagline { font-family: var(--font-serif), "Fraunces", "Instrument Serif", Georgia, serif; font-size: 12px; font-weight: 600; color: var(--muted); }
+.page-title { font-family: var(--font-serif), "Fraunces", "Instrument Serif", Georgia, serif; font-size: 24px; font-weight: 700; }
+.live-clock b, .tile .live-pill, .log-dur, .sum .v { font-variant-numeric: tabular-nums; }
 
 .icon-btn {
   width: 36px;
@@ -283,7 +288,7 @@ input, textarea, select { font-size: 16px; }
 
 .tile {
   border-radius: 16px;
-  min-height: 92px;
+  min-height: 108px;
   padding: 12px 12px 12px;
   color: #fff;
   position: relative;
@@ -312,7 +317,8 @@ input, textarea, select { font-size: 16px; }
   opacity: 0.95;
   margin-top: auto;
   padding-top: 10px;
-  padding-right: 78px;
+  padding-right: 0;
+  padding-bottom: 34px;
   white-space: nowrap;
 }
 .tile .st, .tile .live-pill {
@@ -426,7 +432,7 @@ input, textarea, select { font-size: 16px; }
   inset: 0;
   z-index: 40;
   background: var(--bg);
-  background-image: radial-gradient(rgba(120, 150, 160, 0.16) 1.1px, transparent 1.2px);
+  background-image: radial-gradient(rgba(140, 128, 104, 0.16) 1.1px, transparent 1.2px);
   background-size: 14px 14px;
   display: flex;
   justify-content: center;
@@ -1121,6 +1127,27 @@ input, textarea, select { font-size: 16px; }
   font-weight: 800;
   color: var(--muted);
 }
+
+.reflection p {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  line-height: 1.4;
+  margin: 4px 0 10px;
+}
+.reflection textarea {
+  width: 100%;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: #f7f4ee;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-bottom: 10px;
+}
+.reflection .pill-btn { margin-top: 2px; }
 
 .danger-link {
   display: block;

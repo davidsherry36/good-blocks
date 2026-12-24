@@ -46,14 +46,20 @@ export function ReportsView({
   blocks,
   activities,
   now,
+  weekStartKey,
+  weekReflection,
   onExport,
   onEdit,
+  onSaveReflection,
 }: {
   blocks: Block[];
   activities: Activity[];
   now: number;
+  weekStartKey: string;
+  weekReflection: string;
   onExport: () => void;
   onEdit: (block: Block) => void;
+  onSaveReflection: (note: string) => void;
 }) {
   const [tab, setTab] = useState<ReportTab>("week");
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
@@ -118,7 +124,15 @@ export function ReportsView({
         />
       ) : null}
       {tab === "summary" ? (
-        <SummaryView blocks={blocks} activities={activities} rangeDays={rangeDays} onRange={setRangeDays} />
+        <SummaryView
+          blocks={blocks}
+          activities={activities}
+          rangeDays={rangeDays}
+          onRange={setRangeDays}
+          weekStartKey={weekStartKey}
+          weekReflection={weekReflection}
+          onSaveReflection={onSaveReflection}
+        />
       ) : null}
     </div>
   );
@@ -603,11 +617,17 @@ function SummaryView({
   activities,
   rangeDays,
   onRange,
+  weekStartKey,
+  weekReflection,
+  onSaveReflection,
 }: {
   blocks: Block[];
   activities: Activity[];
   rangeDays: number;
   onRange: (days: number) => void;
+  weekStartKey: string;
+  weekReflection: string;
+  onSaveReflection: (note: string) => void;
 }) {
   const end = addDays(startOfDay(new Date()), 1);
   const start = addDays(end, -rangeDays);
@@ -682,6 +702,7 @@ function SummaryView({
           ))}
         </div>
       </div>
+      <ReflectionCard key={weekStartKey} initial={weekReflection} onSave={onSaveReflection} />
       <div className="card bd">
         <div className="a">Last done</div>
         {CATEGORIES.map((category) => {
@@ -714,5 +735,44 @@ function SummaryView({
         })}
       </div>
     </>
+  );
+}
+
+function ReflectionCard({
+  initial,
+  onSave,
+}: {
+  initial: string;
+  onSave: (note: string) => void;
+}) {
+  const [note, setNote] = useState(initial);
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <div className="card bd reflection">
+      <div className="a">What block made you feel most alive this week?</div>
+      <p>Optional. A sentence is enough. No score, just a note to yourself.</p>
+      <textarea
+        rows={3}
+        value={note}
+        maxLength={280}
+        placeholder="The walk after dinner, or the call with Mom…"
+        aria-label="Weekly reflection"
+        onChange={(event) => {
+          setNote(event.target.value.slice(0, 280));
+          setSaved(false);
+        }}
+      />
+      <button
+        className="pill-btn lime"
+        type="button"
+        onClick={() => {
+          onSave(note.trim());
+          setSaved(true);
+        }}
+      >
+        {saved ? "Saved" : "Save reflection"}
+      </button>
+    </div>
   );
 }
