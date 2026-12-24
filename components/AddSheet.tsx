@@ -35,7 +35,7 @@ export function AddSheet({
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
   const selected = activities.find((activity) => activity.id === activityId) ?? null;
-  const accent = selected ? CATEGORY_BY_ID[selected.category].color : "#8FBF6A";
+  const accent = selected ? CATEGORY_BY_ID[selected.category].color : "#7ebea4";
   const visibleCount = activities.filter((activity) => !activity.archived).length;
   const valid = endedAt.getTime() > startedAt.getTime();
 
@@ -69,7 +69,8 @@ export function AddSheet({
         </div>
         <div className="sheet-scroll">
           <QuickLog activities={activities} busy={busy} onSave={onSaveManual} />
-          <div className="seg">
+          <div className="seg" style={{ ["--seg-count" as string]: 2, ["--seg-index" as string]: mode === "timer" ? 0 : 1 }}>
+            <i className="seg-thumb" />
             <button type="button" className={mode === "timer" ? "on" : ""} onClick={() => setMode("timer")}>
               <ClockIcon />
               Timer

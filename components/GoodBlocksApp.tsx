@@ -70,7 +70,7 @@ export function GoodBlocksApp() {
   const [intention, setIntention] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; kind: "ok" | "err" } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const intentionDirty = useRef(false);
   const toastTimer = useRef<number | null>(null);
@@ -125,18 +125,19 @@ export function GoodBlocksApp() {
     return () => window.clearTimeout(handle);
   }, [intention, state?.timer]);
 
-  function showToast(message: string) {
-    setToast(message);
+  function showToast(message: string, kind: "ok" | "err" = "err") {
+    setToast({ message, kind });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2000);
   }
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, okMessage?: string) {
     setBusy(true);
     setActionError(null);
     try {
       await work();
       await refresh();
+      if (okMessage) showToast(okMessage, "ok");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Something went wrong.";
       setActionError(message);
@@ -239,7 +240,7 @@ export function GoodBlocksApp() {
               run(async () => {
                 await api("/api/blocks", { method: "POST", body: JSON.stringify(input) });
                 setTab("log");
-              })
+              }, "Block logged")
             }
             onFocusTimer={() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
@@ -255,11 +256,13 @@ export function GoodBlocksApp() {
             onEdit={setEditing}
             onExport={() => setTab("menu")}
             onSaveReflection={(note) =>
-              run(() =>
-                api("/api/reflection", {
-                  method: "PUT",
-                  body: JSON.stringify({ weekStart: state.weekStart, note }),
-                }).then(() => undefined),
+              run(
+                () =>
+                  api("/api/reflection", {
+                    method: "PUT",
+                    body: JSON.stringify({ weekStart: state.weekStart, note }),
+                  }).then(() => undefined),
+                "Reflection saved",
               )
             }
           />
@@ -294,7 +297,12 @@ export function GoodBlocksApp() {
           />
         ) : null}
 
-        <nav className="tabbar" aria-label="Main">
+        <nav
+          className="tabbar"
+          aria-label="Main"
+          style={{ ["--tab-index" as string]: ["home", "log", "reports", "menu"].indexOf(tab) }}
+        >
+          <i className="tab-thumb" />
           {(
             [
               ["home", "Home", HomeIcon],
@@ -327,7 +335,7 @@ export function GoodBlocksApp() {
               await api("/api/blocks", { method: "POST", body: JSON.stringify(input) });
               setSheet(null);
               setTab("log");
-            })
+            }, "Block logged")
           }
         />
       ) : null}
@@ -361,7 +369,7 @@ export function GoodBlocksApp() {
               });
               setSheet(null);
               setTab("log");
-            })
+            }, "Block saved")
           }
         />
       ) : null}
@@ -377,7 +385,7 @@ export function GoodBlocksApp() {
             run(async () => {
               await api(`/api/blocks/${editing.id}`, { method: "PATCH", body: JSON.stringify(input) });
               setEditing(null);
-            })
+            }, "Block updated")
           }
           onDelete={() => setDialog({ kind: "delete", block: editing })}
         />
@@ -520,7 +528,7 @@ export function GoodBlocksApp() {
         </div>
       ) : null}
 
-      {toast ? <div className="toast">{toast}</div> : null}
+      {toast ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
     </>
   );
 }

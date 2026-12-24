@@ -13,7 +13,7 @@ import {
   blockDurationMs,
 } from "@/lib/time";
 import type { Activity, AppState, Timer } from "@/lib/types";
-import { ActivityIcon, BrandMark, GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
+import { ActivityIcon, GearIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./Icons";
 import { QuickLog } from "./QuickLog";
 import { TimeField } from "./TimeField";
 
@@ -66,7 +66,8 @@ export function HomeView({
     <div className="screen home">
       <div className="hdr">
         <div className="who">
-          <BrandMark size={34} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-mark" src="/icons/app-icon-64.png?v=3" width={36} height={36} alt="" />
           <div className="brand-lockup">
             <div className="brand">Good Blocks</div>
             <div className="tagline">Build a good life, one block at a time.</div>
@@ -88,7 +89,7 @@ export function HomeView({
         </div>
         <div className="cats">
           {todayCats.map((category) => (
-            <i key={category} style={{ background: CATEGORY_BY_ID[category].color }} />
+            <i key={category} style={{ ["--pearl-color" as string]: CATEGORY_BY_ID[category].color }} />
           ))}
         </div>
       </div>
@@ -131,9 +132,13 @@ export function HomeView({
               .reduce((sum, block) => sum + blockDurationMs(block), 0);
             return (
               <div
-                className={`tile${running ? " running" : ""}`}
+                className={`tile${running ? " running" : ""}${paused ? " paused" : ""}`}
                 key={activity.id}
-                style={{ backgroundColor: color.tint, ["--tile" as string]: color.color, ["--tile-ink" as string]: color.ink }}
+                style={{
+                  ["--tile" as string]: color.color,
+                  ["--tile-tint" as string]: color.tint,
+                  ["--tile-ink" as string]: color.ink,
+                }}
               >
                 <div className="wm" style={{ color: color.color }}>
                   <ActivityIcon name={activity.icon} size={92} />
@@ -194,7 +199,7 @@ export function HomeView({
           </span>
           <span className="dots4">
             {dots.map((activity) => (
-              <i key={activity.id} style={{ background: CATEGORY_BY_ID[activity.category].color }} />
+              <i key={activity.id} style={{ ["--pearl-color" as string]: CATEGORY_BY_ID[activity.category].color }} />
             ))}
           </span>
         </button>
@@ -241,7 +246,7 @@ function LiveCard({
 
   return (
     <div
-      className="live"
+      className={`live${paused ? " paused" : ""}`}
       id="live-timer"
       style={{
         ["--wash" as string]: color.tint,
@@ -267,6 +272,7 @@ function LiveCard({
         <div>
           <div className="nm">{timer.shortName}</div>
           <div className="sub">
+            <i className="pearl-dot" />
             {paused ? "Paused" : "Timing"}
             {timer.targetMinutes ? ` · ${timer.targetMinutes}m target` : " · Open"}
           </div>
@@ -317,7 +323,9 @@ function LiveCard({
           </button>
         )}
         <button className="stop" type="button" onClick={onStop}>
-          <StopIcon color="#fff" />
+          <span className="stop-hw">
+            <StopIcon color="#fff8ea" />
+          </span>
           Stop & Save
         </button>
       </div>

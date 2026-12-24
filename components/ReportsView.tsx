@@ -78,7 +78,14 @@ export function ReportsView({
           <ExportIcon />
         </button>
       </div>
-      <div className="seg compact">
+      <div
+        className="seg compact"
+        style={{
+          ["--seg-count" as string]: 4,
+          ["--seg-index" as string]: ["day", "week", "list", "summary"].indexOf(tab),
+        }}
+      >
+        <i className="seg-thumb" />
         {(
           [
             ["day", "Day"],
@@ -298,7 +305,7 @@ function WeekView({
         <div className="legend">
           {CATEGORIES.map((category) => (
             <span key={category.id}>
-              <i style={{ background: category.color }} />
+              <i style={{ ["--pearl-color" as string]: category.color }} />
               {category.name}
             </span>
           ))}
@@ -668,7 +675,7 @@ function SummaryGauge({ blocks, totalMs, count }: { blocks: Block[]; totalMs: nu
           <span>{count} {count === 1 ? "block" : "blocks"}</span>
           {rows.slice(0, 3).map((row) => (
             <span key={row.category.id}>
-              <i style={{ background: row.category.color }} />
+              <i style={{ ["--pearl-color" as string]: row.category.color }} />
               {row.category.short}
             </span>
           ))}
@@ -763,7 +770,7 @@ function SummaryView({
         <div className="legend">
           {CATEGORIES.map((category) => (
             <span key={category.id}>
-              <i style={{ background: category.color }} />
+              <i style={{ ["--pearl-color" as string]: category.color }} />
               {category.name}
             </span>
           ))}

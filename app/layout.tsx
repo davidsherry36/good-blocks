@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   title: "Good Blocks",
   description: "Build a good life, one block at a time.",
   applicationName: "Good Blocks",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.webmanifest?v=3",
   appleWebApp: {
     capable: true,
     title: "Good Blocks",
@@ -29,12 +29,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-      { url: "/favicon.ico", sizes: "16x16 32x32" },
+      { url: "/favicon-32x32.png?v=3", sizes: "32x32", type: "image/png" },
+      { url: "/favicon.ico?v=3", sizes: "16x16 32x32" },
     ],
-    shortcut: "/favicon.ico",
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    shortcut: "/favicon.ico?v=3",
+    apple: [{ url: "/apple-touch-icon.png?v=3", sizes: "180x180" }],
   },
   other: {
     "apple-mobile-web-app-capable": "yes",

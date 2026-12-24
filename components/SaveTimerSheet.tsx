@@ -41,7 +41,7 @@ export function SaveTimerSheet({
           <div className="ghost" />
         </div>
         <div className="sheet-scroll">
-          <div className="save-hero" style={{ background: color.color }}>
+          <div className="save-hero" style={{ ["--hero" as string]: color.tint, color: color.ink }}>
             <ActivityIcon name={timer.icon} size={28} />
             <div>
               <div className="nm">{timer.activityName}</div>
