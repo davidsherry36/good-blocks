@@ -14,25 +14,57 @@ export type ParsedLog = {
 };
 
 const ALIASES: Record<string, string[]> = {
-  read: ["read or listen to a book", "read a book", "audiobook", "listened to", "listen to", "reading", "read", "book"],
-  "call-friend": ["call a friend", "called a friend", "called friend", "phone a friend", "rang a friend"],
-  parents: ["call mom and dad", "mom and dad", "mum and dad", "talked with mom", "talked to mom", "talked with dad", "talked to dad", "called mom", "called dad", "called mum", "parents", "mother", "father", "mom", "dad", "mum"],
-  "creative-project": ["chip away at a creative project", "creative project", "worked on a project", "side project"],
+  read: ["read or listen to a book", "read a book", "audiobook", "listened to", "listen to", "listening to a book", "reading", "read", "book"],
+  "call-friend": ["call a friend", "called a friend", "called friend", "phone a friend", "rang a friend", "talked with a friend", "talked to a friend"],
+  parents: ["call mom and dad", "mom and dad", "mum and dad", "talked with mom", "talked to mom", "talked with dad", "talked to dad", "talked with mum", "called mom", "called dad", "called mum", "parents", "mother", "father", "mom", "dad", "mum"],
+  "creative-project": ["chip away at a creative project", "creative project", "worked on a project", "side project", "worked on my project"],
   sauna: ["sauna"],
-  workout: ["workout", "worked out", "exercise", "gym", "lifted", "lifting"],
-  walk: ["go for a walk", "went for a walk", "walked", "walking", "walk"],
-  healthy: ["eat something healthy", "ate something healthy", "healthy meal", "healthy food", "salad", "vegetables"],
+  workout: ["workout", "worked out", "exercise", "gym", "lifted", "lifting", "lift"],
+  walk: ["go for a walk", "went for a walk", "went on a walk", "walked", "walking", "walk"],
+  healthy: ["eat something healthy", "ate something healthy", "healthy meal", "healthy food", "salad", "vegetables", "ate healthy"],
   invest: ["buy long-term investments", "long-term investments", "investments", "invested", "investing", "invest"],
-  content: ["create original content", "original content", "wrote content", "created content", "content"],
-  smoothie: ["eat a smoothie", "drank a smoothie", "smoothie"],
-  guitar: ["practice guitar", "practiced guitar", "practising guitar", "practicing guitar", "guitar"],
-  unplug: ["unplug from my phone", "unplugged", "phone away", "unplug"],
-  "text-friend": ["text a friend", "texted a friend", "texted friend", "messaged a friend"],
+  content: ["create original content", "original content", "wrote content", "created content", "made content", "content"],
+  smoothie: ["eat a smoothie", "drank a smoothie", "had a smoothie", "made a smoothie", "smoothie"],
+  guitar: ["practice guitar", "practiced guitar", "practising guitar", "practicing guitar", "played guitar", "guitar"],
+  unplug: ["unplug from my phone", "unplugged from my phone", "unplugged", "phone away", "unplug"],
+  "text-friend": ["text a friend", "texted a friend", "texted friend", "messaged a friend", "sent a text"],
   "whatsapp-add": ["add someone to whatsapp", "added someone to whatsapp", "added on whatsapp", "whatsapp add"],
   "whatsapp-post": ["post to whatsapp community", "posted to whatsapp", "whatsapp community", "whatsapp post"],
   donate: ["donate money", "donated money", "donation", "charity", "donated", "donate"],
-  date: ["plan a date", "planned a date", "date night", "date"],
+  date: ["plan a date", "planned a date", "planning a date", "date night", "date"],
 };
+
+const WORD_VALUE: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+};
+
+const WORD_NUM =
+  "a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty";
 
 function normalize(text: string): string {
   return text
@@ -44,32 +76,24 @@ function normalize(text: string): string {
 }
 
 function wordNumber(value: string): number | null {
-  const map: Record<string, number> = {
-    a: 1,
-    an: 1,
-    one: 1,
-    two: 2,
-    three: 3,
-    four: 4,
-    five: 5,
-    six: 6,
-    seven: 7,
-    eight: 8,
-    nine: 9,
-    ten: 10,
-    fifteen: 15,
-    twenty: 20,
-    thirty: 30,
-    forty: 40,
-    fortyfive: 45,
-    sixty: 60,
-  };
-  return map[value] ?? null;
+  return WORD_VALUE[value] ?? null;
+}
+
+function compoundWordNumber(text: string): number | null {
+  const parts = text.trim().split(/\s+/);
+  if (parts.length === 1) return wordNumber(parts[0]!);
+  if (parts.length === 2) {
+    const tens = wordNumber(parts[0]!);
+    const ones = wordNumber(parts[1]!);
+    if (tens != null && tens >= 20 && ones != null && ones < 10) return tens + ones;
+  }
+  return null;
 }
 
 export function extractDurationMinutes(text: string): number | null {
   const n = normalize(text);
   if (/\bhalf an hour\b|\bhalf hour\b|\ba half hour\b/.test(n)) return 30;
+  if (/\bquarter(?: of an)? hour\b|\ba quarter hour\b/.test(n)) return 15;
   if (/\ban hour and a half\b|\bone and a half hours?\b/.test(n)) return 90;
   if (/\ban hour\b|\bone hour\b|\b1 hour\b/.test(n)) return 60;
 
@@ -82,10 +106,19 @@ export function extractDurationMinutes(text: string): number | null {
   const hours = n.match(/\b(\d+)\s*(?:h|hr|hrs|hour|hours)\b/);
   if (hours) return Number(hours[1]) * 60;
 
+  const wordHours = n.match(new RegExp(`\\b(${WORD_NUM})\\s+hours?\\b`));
+  if (wordHours) {
+    const value = compoundWordNumber(wordHours[1]!);
+    if (value) return value * 60;
+  }
+
   const mins = n.match(/\b(\d+)\s*(?:m|min|mins|minute|minutes)\b/);
   if (mins) return Number(mins[1]);
 
-  const words = n.match(/\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|sixty)\s+(?:minutes?|mins?)\b/);
+  const compound = n.match(new RegExp(`\\b((?:twenty|thirty|forty|fifty|sixty)\\s+(?:one|two|three|four|five|six|seven|eight|nine))\\s+(?:minutes?|mins?)\\b`));
+  if (compound) return compoundWordNumber(compound[1]!);
+
+  const words = n.match(new RegExp(`\\b(${WORD_NUM})\\s+(?:minutes?|mins?)\\b`));
   if (words) return wordNumber(words[1]!);
 
   return null;
@@ -99,10 +132,10 @@ type TimeRef = {
 };
 
 function parseClock(hourRaw: string, minuteRaw: string | undefined, meridiem: string | undefined): { hour: number; minute: number } | null {
-  let hour = Number(hourRaw);
-  const minute = minuteRaw ? Number(minuteRaw) : 0;
+  let hour = /^\d+$/.test(hourRaw) ? Number(hourRaw) : (wordNumber(hourRaw) ?? NaN);
+  const minute = minuteRaw ? (/^\d+$/.test(minuteRaw) ? Number(minuteRaw) : (compoundWordNumber(minuteRaw) ?? NaN)) : 0;
   if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute > 59) return null;
-  const mer = meridiem?.replace(/\./g, "");
+  const mer = meridiem?.replace(/\./g, "").replace(/\s+/g, "");
   if (mer === "pm" && hour < 12) hour += 12;
   if (mer === "am" && hour === 12) hour = 0;
   if (!mer && hour > 23) return null;
@@ -119,9 +152,19 @@ export function extractTimeRef(text: string, now: Date): TimeRef {
     return { dayOffset: 0, hour: null, minute: null, justNow: true };
   }
 
-  const clock = n.match(/\b(?:at|around|about)?\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/);
+  const clock = n.match(
+    /\b(?:at|around|about)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)\b/,
+  );
   if (clock) {
     const parsed = parseClock(clock[1]!, clock[2], clock[3]);
+    if (parsed) return { dayOffset, hour: parsed.hour, minute: parsed.minute, justNow: false };
+  }
+
+  const spokenMinutes = n.match(
+    /\b(?:at|around|about)\s*(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+(fifteen|thirty|forty five|fortyfive|\d{2})\s*(a\.?\s*m\.?|p\.?\s*m\.?)?\b/,
+  );
+  if (spokenMinutes) {
+    const parsed = parseClock(spokenMinutes[1]!, spokenMinutes[2], spokenMinutes[3]);
     if (parsed) return { dayOffset, hour: parsed.hour, minute: parsed.minute, justNow: false };
   }
 

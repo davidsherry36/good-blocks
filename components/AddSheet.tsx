@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { CATEGORY_BY_ID, TARGETS, defaultMinutesFor, targetFromMinutes } from "@/lib/catalog";
-import { startDictation } from "@/lib/dictate";
+import { startDictation, type DictationHandle } from "@/lib/dictate";
 import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Activity, TargetMinutes } from "@/lib/types";
 import { ActivityPicker } from "./ActivityPicker";
@@ -23,7 +23,7 @@ export function AddSheet({
   error: string | null;
   onClose: () => void;
   onStart: (activityId: string, target: TargetMinutes, intention: string) => void;
-  onSaveManual: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onSaveManual: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void | Promise<boolean | void>;
 }) {
   const [mode, setMode] = useState<"timer" | "manual">("timer");
   const [activityId, setActivityId] = useState<string | null>(null);
@@ -34,6 +34,8 @@ export function AddSheet({
   const [endedAt, setEndedAt] = useState(now);
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useRef<DictationHandle | null>(null);
+  const [listening, setListening] = useState(false);
   const selected = activities.find((activity) => activity.id === activityId) ?? null;
   const accent = selected ? CATEGORY_BY_ID[selected.category].color : "#7ebea4";
   const visibleCount = activities.filter((activity) => !activity.archived).length;
@@ -158,15 +160,30 @@ export function AddSheet({
               onChange={(event) => setIntention(event.target.value.slice(0, 280))}
             />
             <button
-              className="mic"
+              className={`mic${listening ? " on" : ""}`}
               type="button"
-              aria-label="Dictate intention"
-              onClick={() =>
-                startDictation(
-                  (text) => setIntention((current) => (current ? `${current} ${text}` : text).slice(0, 280)),
-                  () => intentionRef.current?.focus(),
-                )
-              }
+              aria-label={listening ? "Stop listening" : "Dictate intention"}
+              aria-pressed={listening}
+              onClick={() => {
+                if (listening) {
+                  dictation.current?.stop();
+                  dictation.current = null;
+                  setListening(false);
+                  return;
+                }
+                setListening(true);
+                dictation.current = startDictation({
+                  onText: (text, meta) => {
+                    if (!meta.final) return;
+                    setIntention((current) => (current ? `${current} ${text}` : text).slice(0, 280));
+                  },
+                  onFallback: () => intentionRef.current?.focus(),
+                  onDone: () => {
+                    dictation.current = null;
+                    setListening(false);
+                  },
+                });
+              }}
             >
               <MicIcon />
             </button>

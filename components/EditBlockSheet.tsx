@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { startDictation } from "@/lib/dictate";
+import { startDictation, type DictationHandle } from "@/lib/dictate";
 import { durationMinutesBetween, formatDuration } from "@/lib/time";
 import type { Activity, Block } from "@/lib/types";
 import { ActivityPicker } from "./ActivityPicker";
@@ -31,6 +31,8 @@ export function EditBlockSheet({
   const [intention, setIntention] = useState(block.intention);
   const [localError, setLocalError] = useState<string | null>(null);
   const intentionRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useRef<DictationHandle | null>(null);
+  const [listening, setListening] = useState(false);
   const pickerActivities = activities.filter((activity) => !activity.archived || activity.id === block.activityId);
   const valid = endedAt.getTime() > startedAt.getTime();
 
@@ -76,15 +78,30 @@ export function EditBlockSheet({
               onChange={(event) => setIntention(event.target.value.slice(0, 280))}
             />
             <button
-              className="mic"
+              className={`mic${listening ? " on" : ""}`}
               type="button"
-              aria-label="Dictate intention"
-              onClick={() =>
-                startDictation(
-                  (text) => setIntention((current) => (current ? `${current} ${text}` : text).slice(0, 280)),
-                  () => intentionRef.current?.focus(),
-                )
-              }
+              aria-label={listening ? "Stop listening" : "Dictate intention"}
+              aria-pressed={listening}
+              onClick={() => {
+                if (listening) {
+                  dictation.current?.stop();
+                  dictation.current = null;
+                  setListening(false);
+                  return;
+                }
+                setListening(true);
+                dictation.current = startDictation({
+                  onText: (text, meta) => {
+                    if (!meta.final) return;
+                    setIntention((current) => (current ? `${current} ${text}` : text).slice(0, 280));
+                  },
+                  onFallback: () => intentionRef.current?.focus(),
+                  onDone: () => {
+                    dictation.current = null;
+                    setListening(false);
+                  },
+                });
+              }}
             >
               <MicIcon />
             </button>

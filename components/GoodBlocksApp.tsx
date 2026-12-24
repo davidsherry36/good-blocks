@@ -138,10 +138,12 @@ export function GoodBlocksApp() {
       await work();
       await refresh();
       if (okMessage) showToast(okMessage, "ok");
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Something went wrong.";
       setActionError(message);
       showToast(message);
+      return false;
     } finally {
       setBusy(false);
     }
