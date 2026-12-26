@@ -50,8 +50,11 @@ export function LogView({
                       <BlockShape3D shape={block.shape} color={block.color} size={32} />
                     </span>
                     <span className="log-main">
-                      <span className="name">{block.activityName}</span>
-                      <span className="meta">{formatRange(block.startedAt, block.endedAt)}</span>
+                      <span className="name">{block.ticktickTitle || block.activityName}</span>
+                      <span className="meta">
+                        {block.ticktickTitle ? `${block.activityName} · ` : ""}
+                        {formatRange(block.startedAt, block.endedAt)}
+                      </span>
                       {isWalkActivity(block) && formatSteps(block.steps) ? (
                         <span className="steps">{formatSteps(block.steps)}</span>
                       ) : null}

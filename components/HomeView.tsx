@@ -29,6 +29,7 @@ export function HomeView({
   onEditPins,
   onOpenAdd,
   onQuickLog,
+  onOpenTickTick,
   onStart,
   onPause,
   onResume,
@@ -48,6 +49,7 @@ export function HomeView({
   onEditPins: () => void;
   onOpenAdd: () => void;
   onQuickLog: (activity: Activity) => void;
+  onOpenTickTick: () => void;
   onStart: (activity: Activity) => void;
   onPause: () => void;
   onResume: () => void;
@@ -198,6 +200,9 @@ export function HomeView({
       )}
 
       <div className="home-all">
+        <button className="ticktick-home" type="button" onClick={onOpenTickTick}>
+          TickTick tasks
+        </button>
         <button className="all" type="button" onClick={onOpenAdd}>
           <span>
             <span className="t1">All {active.length} activities</span>
@@ -263,10 +268,11 @@ function LiveCard({
           <BlockShape3D shape={timer.shape} color={timer.color} size={104} building={!paused} />
         </div>
         <div>
-          <div className="nm">{timer.activityName}</div>
+          <div className="nm">{timer.ticktickTitle || timer.activityName}</div>
           <div className="sub">
             <i className="pearl-dot" />
             {paused ? "Paused" : "Timing"}
+            {timer.ticktickTitle ? ` · ${timer.activityName}` : ""}
             {timer.targetMinutes ? ` · ${timer.targetMinutes}m target` : " · Open"}
           </div>
         </div>

@@ -15,6 +15,7 @@ type Piece = {
   minutes: number;
   range: string;
   note: string;
+  ticktickTitle: string | null;
   steps: number | null;
   walk: boolean;
   building: boolean;
@@ -45,12 +46,13 @@ export function DaySculpture({
         const shape = resolveShape(block.shape || activity?.shape || "cube");
         return {
           id: block.id,
-          name: block.activityName,
+          name: block.ticktickTitle || block.activityName,
           shape,
           color: block.color || activity?.color || "#9FDCD5",
           minutes: Math.max(8, Math.round(blockDurationMs(block) / 60000)),
           range: formatRange(block.startedAt, block.endedAt),
           note: block.intention,
+          ticktickTitle: block.ticktickTitle,
           steps: block.steps,
           walk: isWalkActivity(block),
           building: false,
@@ -63,12 +65,13 @@ export function DaySculpture({
       const shape = resolveShape(timer.shape || activity?.shape || "cube");
       next.push({
         id: "live",
-        name: timer.activityName,
+        name: timer.ticktickTitle || timer.activityName,
         shape,
         color: timer.color || activity?.color || "#9FDCD5",
         minutes: Math.max(8, Math.round(timerElapsedMs(timer, now) / 60000)),
         range: "Timing now",
         note: timer.intention,
+        ticktickTitle: timer.ticktickTitle,
         steps: null,
         walk: isWalkActivity(timer),
         building: true,
@@ -125,6 +128,7 @@ export function DaySculpture({
           <span>
             {active.range} · {formatDuration(active.minutes * 60000)}
           </span>
+          {active.ticktickTitle && active.block ? <span>{active.block.activityName}</span> : null}
           {active.walk && formatSteps(active.steps) ? <span>{formatSteps(active.steps)}</span> : null}
           {active.note ? <em className="piece-note">{active.note}</em> : null}
           {active.block && onOpen ? (

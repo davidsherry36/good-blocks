@@ -8,29 +8,34 @@ export function NotePrompt({
   shape,
   color,
   initialNote,
+  ticktickTitle,
   busy,
   error,
   onSkip,
   onSave,
+  onCheckOff,
 }: {
   name: string;
   shape: string;
   color: string;
   initialNote: string;
+  ticktickTitle?: string | null;
   busy: boolean;
   error: string | null;
-  onSkip: () => void;
-  onSave: (note: string) => void;
+  onSkip: (checkOff: boolean) => void;
+  onSave: (note: string, checkOff: boolean) => void;
+  onCheckOff?: (checkOff: boolean) => void;
 }) {
   const [note, setNote] = useState(initialNote);
+  const [completeTickTick, setCompleteTickTick] = useState(Boolean(ticktickTitle));
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onSkip();
+      if (event.key === "Escape" && !busy) onSkip(completeTickTick);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onSkip]);
+  }, [busy, completeTickTick, onSkip]);
 
   return (
     <div
@@ -38,7 +43,7 @@ export function NotePrompt({
       role="dialog"
       aria-label="Add a note"
       onClick={() => {
-        if (!busy) onSkip();
+        if (!busy) onSkip(completeTickTick);
       }}
     >
       <div className="note-sheet-card" onClick={(event) => event.stopPropagation()}>
@@ -46,8 +51,8 @@ export function NotePrompt({
           <BlockShape3D shape={shape} color={color} size={56} />
           <div>
             <div className="note-kicker">Saved</div>
-            <h2>{name}</h2>
-            <p>A short note, if you want one.</p>
+            <h2>{ticktickTitle || name}</h2>
+            <p>{ticktickTitle ? `${name} · a short note, if you want one.` : "A short note, if you want one."}</p>
           </div>
         </div>
         <label className="note-line">
@@ -60,16 +65,29 @@ export function NotePrompt({
             onChange={(event) => setNote(event.target.value.slice(0, 140))}
           />
         </label>
+        {ticktickTitle ? (
+          <label className="ticktick-check">
+            <input
+              type="checkbox"
+              checked={completeTickTick}
+              onChange={(event) => {
+                setCompleteTickTick(event.target.checked);
+                onCheckOff?.(event.target.checked);
+              }}
+            />
+            <span>Check off in TickTick</span>
+          </label>
+        ) : null}
         {error ? <div className="error">{error}</div> : null}
         <div className="note-actions">
-          <button className="note-skip" type="button" disabled={busy} onClick={onSkip}>
+          <button className="note-skip" type="button" disabled={busy} onClick={() => onSkip(completeTickTick)}>
             Skip
           </button>
           <button
             className="note-save"
             type="button"
             disabled={busy}
-            onClick={() => onSave(note.trim())}
+            onClick={() => onSave(note.trim(), completeTickTick)}
           >
             Save
           </button>

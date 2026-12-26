@@ -5,6 +5,7 @@ import { CATEGORIES } from "@/lib/catalog";
 import type { Activity, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ShapeCustomizer } from "./ShapeCustomizer";
+import { TickTickSettings } from "./TickTickSettings";
 
 export function MenuView({
   activities,
@@ -20,6 +21,7 @@ export function MenuView({
   onClearDemo,
   onOpenManifesto,
   onOpenWalkSettings,
+  onOpenTickTick,
   onSignOut,
 }: {
   activities: Activity[];
@@ -35,6 +37,7 @@ export function MenuView({
   onClearDemo: () => void;
   onOpenManifesto: () => void;
   onOpenWalkSettings: () => void;
+  onOpenTickTick: () => void;
   onSignOut: () => void;
 }) {
   const [name, setName] = useState("");
@@ -134,6 +137,8 @@ export function MenuView({
           </div>
         ) : null}
       </div>
+
+      <TickTickSettings busy={busy} onOpenTasks={onOpenTickTick} onChanged={() => undefined} />
 
       <div className="menu-card">
         <h2>Walks</h2>

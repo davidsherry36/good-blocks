@@ -30,6 +30,10 @@ export type Block = {
   targetMinutes: number | null;
   source: string;
   steps: number | null;
+  ticktickTaskId: string | null;
+  ticktickProjectId: string | null;
+  ticktickTitle: string | null;
+  ticktickCompleted: boolean;
 };
 
 export type Timer = {
@@ -45,6 +49,9 @@ export type Timer = {
   pausedAt: string | null;
   targetMinutes: number | null;
   intention: string;
+  ticktickTaskId: string | null;
+  ticktickProjectId: string | null;
+  ticktickTitle: string | null;
 };
 
 export type AppState = {

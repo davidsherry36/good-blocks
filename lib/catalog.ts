@@ -59,6 +59,7 @@ export const DEFAULT_ACTIVITIES: DefaultActivity[] = [
   { slug: "donate", name: "Donate money", shortName: "Donate", category: "wealth", icon: "donate", shape: "dome", color: "#7FD3B9", defaultMinutes: 10 },
   { slug: "date", name: "Plan a date", shortName: "Plan a date", category: "people", icon: "date", shape: "pair", color: "#FC9F7E", defaultMinutes: 30 },
   { slug: "with-baby", name: "With baby, no phone", shortName: "With baby", category: "people", icon: "baby", shape: "embrace", color: "#E8A8A4", defaultMinutes: 30 },
+  { slug: "ticktick-task", name: "TickTick task", shortName: "TickTick", category: "craft", icon: "project", shape: "cube", color: "#A8B4D8", defaultMinutes: 30 },
 ];
 
 export const DEFAULT_BY_SLUG = Object.fromEntries(DEFAULT_ACTIVITIES.map((activity) => [activity.slug, activity])) as Record<

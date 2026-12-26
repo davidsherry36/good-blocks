@@ -561,7 +561,7 @@ function DayView({
                   <BlockShape3D shape={block.shape} color={block.color} size={32} />
                 </span>
                 <span className="log-main">
-                  <span className="name">{block.activityName}</span>
+                  <span className="name">{block.ticktickTitle || block.activityName}</span>
                   <span className="meta">{formatRange(block.startedAt, block.endedAt)}</span>
                   {isWalkActivity(block) && formatSteps(block.steps) ? (
                     <span className="steps">{formatSteps(block.steps)}</span>
@@ -630,7 +630,7 @@ function ListView({
                 <BlockShape3D shape={block.shape} color={block.color} size={32} />
               </span>
               <span className="log-main">
-                <span className="name">{block.activityName}</span>
+                <span className="name">{block.ticktickTitle || block.activityName}</span>
                 <span className="meta">
                   {formatShortDate(new Date(block.startedAt))} · {formatRange(block.startedAt, block.endedAt)}
                 </span>

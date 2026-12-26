@@ -40,6 +40,10 @@ type BlockRow = {
   target_minutes: number | null;
   source: string;
   steps: number | null;
+  ticktick_task_id: string | null;
+  ticktick_project_id: string | null;
+  ticktick_title: string | null;
+  ticktick_completed: boolean | null;
 };
 
 type TimerRow = {
@@ -55,6 +59,9 @@ type TimerRow = {
   paused_at: Date | string | null;
   target_minutes: number | null;
   intention: string;
+  ticktick_task_id: string | null;
+  ticktick_project_id: string | null;
+  ticktick_title: string | null;
 };
 
 function iso(value: Date | string): string {
@@ -98,6 +105,10 @@ function mapBlock(row: BlockRow): Block {
     targetMinutes: row.target_minutes == null ? null : Number(row.target_minutes),
     source: row.source,
     steps: row.steps == null ? null : Number(row.steps),
+    ticktickTaskId: row.ticktick_task_id ?? null,
+    ticktickProjectId: row.ticktick_project_id ?? null,
+    ticktickTitle: row.ticktick_title ?? null,
+    ticktickCompleted: Boolean(row.ticktick_completed),
   };
 }
 
@@ -115,6 +126,9 @@ function mapTimer(row: TimerRow): Timer {
     pausedAt: row.paused_at ? iso(row.paused_at) : null,
     targetMinutes: row.target_minutes == null ? null : Number(row.target_minutes),
     intention: row.intention ?? "",
+    ticktickTaskId: row.ticktick_task_id ?? null,
+    ticktickProjectId: row.ticktick_project_id ?? null,
+    ticktickTitle: row.ticktick_title ?? null,
   };
 }
 
@@ -205,7 +219,8 @@ export async function loadState(owner: string, user: AuthUser, initial: string):
   );
   const blocks = await sql<BlockRow>(
     `select b.id, b.activity_id, a.name, a.short_name, a.slug, a.category, a.icon, a.shape, a.color,
-            b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source, b.steps
+            b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source, b.steps,
+            b.ticktick_task_id, b.ticktick_project_id, b.ticktick_title, b.ticktick_completed
      from blocks b
      join activities a on a.id = b.activity_id
      where b.owner = $1
@@ -215,7 +230,8 @@ export async function loadState(owner: string, user: AuthUser, initial: string):
   );
   const timers = await sql<TimerRow>(
     `select t.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
-            t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention
+            t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention,
+            t.ticktick_task_id, t.ticktick_project_id, t.ticktick_title
      from active_timers t
      join activities a on a.id = t.activity_id
      where t.owner = $1`,
@@ -266,6 +282,7 @@ export async function startTimer(
   activityId: string,
   targetMinutes: number | null,
   intention: string,
+  link?: { taskId: string; projectId: string; title: string } | null,
 ): Promise<"started" | "missing" | "busy"> {
   return withTransaction(async (query) => {
     const activity = await ownedActivity(query, owner, activityId);
@@ -273,9 +290,12 @@ export async function startTimer(
     const existing = await query("select owner from active_timers where owner = $1", [owner]);
     if (existing.length > 0) return "busy";
     await query(
-      `insert into active_timers (owner, user_id, activity_id, started_at, accumulated_pause_ms, paused_at, target_minutes, intention, updated_at)
-       values ($1, $1, $2, now(), 0, null, $3, $4, now())`,
-      [owner, activityId, targetMinutes, intention],
+      `insert into active_timers (
+         owner, user_id, activity_id, started_at, accumulated_pause_ms, paused_at, target_minutes, intention,
+         ticktick_task_id, ticktick_project_id, ticktick_title, updated_at
+       )
+       values ($1, $1, $2, now(), 0, null, $3, $4, $5, $6, $7, now())`,
+      [owner, activityId, targetMinutes, intention, link?.taskId ?? null, link?.projectId ?? null, link?.title ?? null],
     );
     return "started";
   });
@@ -339,6 +359,7 @@ export async function stopTimer(
     const rows = await query<TimerRow & { pause_ms: number }>(
       `select t.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
               t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention,
+              t.ticktick_task_id, t.ticktick_project_id, t.ticktick_title,
               (t.accumulated_pause_ms + case
                  when t.paused_at is null then 0
                  else greatest(0, floor(extract(epoch from (now() - t.paused_at)) * 1000))::int
@@ -364,8 +385,11 @@ export async function stopTimer(
       const pauseMs = times?.startedAt || times?.endedAt ? 0 : Number(timer.pause_ms) || 0;
       blockId = randomUUID();
       await query(
-        `insert into blocks (id, owner, user_id, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
-         values ($1, $2, $2, $3, $4, $5, $6, $7, $8, 'timer')`,
+        `insert into blocks (
+           id, owner, user_id, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source,
+           ticktick_task_id, ticktick_project_id, ticktick_title, ticktick_completed
+         )
+         values ($1, $2, $2, $3, $4, $5, $6, $7, $8, 'timer', $9, $10, $11, false)`,
         [
           blockId,
           owner,
@@ -375,6 +399,9 @@ export async function stopTimer(
           pauseMs,
           times?.intention ?? timer.intention ?? "",
           timer.target_minutes,
+          timer.ticktick_task_id,
+          timer.ticktick_project_id,
+          timer.ticktick_title,
         ],
       );
     }
@@ -431,6 +458,38 @@ export async function updateBlock(
     ],
   );
   return rows.length > 0 ? "updated" : "missing";
+}
+
+export async function markTickTickCompleted(owner: string, blockId: string): Promise<"updated" | "missing"> {
+  const rows = await sql(
+    `update blocks set ticktick_completed = true where owner = $1 and id = $2 returning id`,
+    [owner, blockId],
+  );
+  return rows.length > 0 ? "updated" : "missing";
+}
+
+export async function tickTickLinkForBlock(
+  owner: string,
+  blockId: string,
+): Promise<{ taskId: string; projectId: string; title: string; completed: boolean } | null> {
+  const rows = await sql<{
+    ticktick_task_id: string | null;
+    ticktick_project_id: string | null;
+    ticktick_title: string | null;
+    ticktick_completed: boolean | null;
+  }>(
+    `select ticktick_task_id, ticktick_project_id, ticktick_title, ticktick_completed
+     from blocks where owner = $1 and id = $2`,
+    [owner, blockId],
+  );
+  const row = rows[0];
+  if (!row?.ticktick_task_id || !row.ticktick_project_id) return null;
+  return {
+    taskId: row.ticktick_task_id,
+    projectId: row.ticktick_project_id,
+    title: row.ticktick_title ?? "",
+    completed: Boolean(row.ticktick_completed),
+  };
 }
 
 export async function updateBlockNote(
@@ -595,7 +654,8 @@ export async function archiveActivity(owner: string, activityId: string): Promis
 export async function exportBlocks(owner: string) {
   return sql<BlockRow>(
     `select b.id, b.activity_id, a.name, a.short_name, a.slug, a.category, a.icon, a.shape, a.color,
-            b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source, b.steps
+            b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source, b.steps,
+            b.ticktick_task_id, b.ticktick_project_id, b.ticktick_title, b.ticktick_completed
      from blocks b
      join activities a on a.id = b.activity_id
      where b.owner = $1

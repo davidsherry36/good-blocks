@@ -11,6 +11,7 @@ import {
   asIso,
   asString,
   asTarget,
+  asTickTickId,
   fail,
   json,
   ownerKey,
@@ -35,7 +36,19 @@ export async function POST(request: Request) {
       const target = asTarget(body.targetMinutes ?? null);
       const intention = asString(body.intention ?? "", 280);
       if (!activityId || target === undefined || intention === null) return json({ error: "Choose an activity to start." }, 400);
-      const result = await startTimer(owner, activityId, target, intention);
+      const taskId = body.ticktickTaskId == null ? null : asTickTickId(body.ticktickTaskId);
+      const projectId = body.ticktickProjectId == null ? null : asTickTickId(body.ticktickProjectId);
+      const title = body.ticktickTitle == null ? null : asString(body.ticktickTitle, 180);
+      if (body.ticktickTaskId != null && (!taskId || !projectId || !title)) {
+        return json({ error: "That TickTick task could not be linked." }, 400);
+      }
+      const result = await startTimer(
+        owner,
+        activityId,
+        target,
+        intention,
+        taskId && projectId && title ? { taskId, projectId, title } : null,
+      );
       if (result === "missing") return json({ error: "That activity is not available." }, 404);
       if (result === "busy") return json({ error: "A block is already timing.", code: "timer_active" }, 409);
       return json({ ok: true });

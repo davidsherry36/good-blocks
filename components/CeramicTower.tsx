@@ -204,11 +204,12 @@ export function CeramicTower({
 
       {active ? (
         <div className="day-sculpture-chip">
-          <b>{active.activityName}</b>
+          <b>{active.ticktickTitle || active.activityName}</b>
           <span>
             {formatShortDate(new Date(active.startedAt))} · {formatRange(active.startedAt, active.endedAt)} ·{" "}
             {formatDuration(blockDurationMs(active))}
           </span>
+          {active.ticktickTitle ? <span>{active.activityName}</span> : null}
           {isWalkActivity(active) && formatSteps(active.steps) ? <span>{formatSteps(active.steps)}</span> : null}
           {active.intention ? <em className="piece-note">{active.intention}</em> : null}
           {onOpen ? (

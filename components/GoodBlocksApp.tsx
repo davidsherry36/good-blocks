@@ -16,7 +16,9 @@ import { MenuView } from "./MenuView";
 import { PinSheet } from "./PinSheet";
 import { ReportsView } from "./ReportsView";
 import { NotePrompt } from "./NotePrompt";
+import { TickTickSheet } from "./TickTickSheet";
 import { WalkPrompt } from "./WalkPrompt";
+import type { TickTickTask } from "@/lib/ticktick";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
 
 type Tab = "home" | "log" | "reports" | "menu" | "manifesto";
@@ -60,7 +62,7 @@ type Dialog =
   | { kind: "discard" }
   | { kind: "short" }
   | { kind: "delete"; block: Block }
-  | { kind: "replace"; activityId: string; target: TargetMinutes; intention: string; name: string }
+  | { kind: "replace"; activityId: string; target: TargetMinutes; intention: string; name: string; task?: TickTickTask }
   | { kind: "remove-activity"; activity: Activity }
   | null;
 
@@ -69,7 +71,7 @@ export function GoodBlocksApp() {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
-  const [sheet, setSheet] = useState<"add" | "pins" | "walk" | null>(null);
+  const [sheet, setSheet] = useState<"add" | "pins" | "walk" | "ticktick" | null>(null);
   const [notePrompt, setNotePrompt] = useState<{
     id: string;
     name: string;
@@ -78,6 +80,7 @@ export function GoodBlocksApp() {
     note: string;
     slug: string | null;
     activityName: string | null;
+    ticktickTitle: string | null;
   } | null>(null);
   const [logActivityId, setLogActivityId] = useState<string | null>(null);
   const [walkPrompt, setWalkPrompt] = useState<{ blockId: string } | null>(null);
@@ -234,17 +237,26 @@ export function GoodBlocksApp() {
         note: savedNote,
         slug: saved.slug,
         activityName: saved.activityName,
+        ticktickTitle: current.ticktickTitle,
       });
     }, "Block saved");
   }
 
-  async function startActivity(activityId: string, target: TargetMinutes, note: string, name: string) {
+  async function startActivity(activityId: string, target: TargetMinutes, note: string, name: string, task?: TickTickTask) {
     try {
       setBusy(true);
       setActionError(null);
       await api("/api/timer", {
         method: "POST",
-        body: JSON.stringify({ action: "start", activityId, targetMinutes: target, intention: note }),
+        body: JSON.stringify({
+          action: "start",
+          activityId,
+          targetMinutes: target,
+          intention: note,
+          ticktickTaskId: task?.id,
+          ticktickProjectId: task?.projectId,
+          ticktickTitle: task?.title,
+        }),
       });
       intentionDirty.current = false;
       setSheet(null);
@@ -253,7 +265,7 @@ export function GoodBlocksApp() {
     } catch (error) {
       const err = error as Error & { code?: string };
       if (err.code === "timer_active") {
-        setDialog({ kind: "replace", activityId, target, intention: note, name });
+        setDialog({ kind: "replace", activityId, target, intention: note, name, task });
       } else {
         const message = err.message || "Could not start the timer.";
         setActionError(message);
@@ -312,6 +324,10 @@ export function GoodBlocksApp() {
               setActionError(null);
               setLogActivityId(activity.id);
               setSheet("add");
+            }}
+            onOpenTickTick={() => {
+              setActionError(null);
+              setSheet("ticktick");
             }}
             busy={busy}
             onStart={(activity) =>
@@ -410,6 +426,7 @@ export function GoodBlocksApp() {
             }
             onOpenManifesto={() => setTab("manifesto")}
             onOpenWalkSettings={() => setSheet("walk")}
+            onOpenTickTick={() => setSheet("ticktick")}
             onSignOut={() => {
               void (async () => {
                 setBusy(true);
@@ -483,6 +500,18 @@ export function GoodBlocksApp() {
         />
       ) : null}
 
+      {sheet === "ticktick" ? (
+        <TickTickSheet
+          activities={state.activities}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onStart={(activityId, target, task) => {
+            const activity = state.activities.find((item) => item.id === activityId);
+            void startActivity(activityId, target, "", task.title || activity?.shortName || "this task", task);
+          }}
+        />
+      ) : null}
+
       {sheet === "pins" ? (
         <PinSheet
           activities={state.activities}
@@ -503,23 +532,32 @@ export function GoodBlocksApp() {
           shape={notePrompt.shape}
           color={notePrompt.color}
           initialNote={notePrompt.note}
+          ticktickTitle={notePrompt.ticktickTitle}
           busy={busy}
           error={actionError}
-          onSkip={() => {
+          onSkip={(checkOff) => {
             const saved = notePrompt;
-            setNotePrompt(null);
-            maybePromptWalk({ id: saved.id, slug: saved.slug, activityName: saved.activityName }, state?.settings.autoTrackWalkSteps ?? false);
+            void run(async () => {
+              if (checkOff && saved.ticktickTitle) {
+                await api("/api/ticktick/complete", { method: "POST", body: JSON.stringify({ blockId: saved.id }) });
+              }
+              setNotePrompt(null);
+              maybePromptWalk({ id: saved.id, slug: saved.slug, activityName: saved.activityName }, state?.settings.autoTrackWalkSteps ?? false);
+            }, checkOff && saved.ticktickTitle ? "Checked off in TickTick" : undefined);
           }}
-          onSave={(note) =>
+          onSave={(note, checkOff) =>
             run(async () => {
               await api(`/api/entries/${notePrompt.id}`, {
                 method: "PATCH",
                 body: JSON.stringify({ intention: note }),
               });
+              if (checkOff && notePrompt.ticktickTitle) {
+                await api("/api/ticktick/complete", { method: "POST", body: JSON.stringify({ blockId: notePrompt.id }) });
+              }
               const saved = notePrompt;
               setNotePrompt(null);
               maybePromptWalk({ id: saved.id, slug: saved.slug, activityName: saved.activityName }, state?.settings.autoTrackWalkSteps ?? false);
-            }, note ? "Note saved" : "Block saved")
+            }, checkOff && notePrompt.ticktickTitle ? "Checked off in TickTick" : note ? "Note saved" : "Block saved")
           }
         />
       ) : null}
@@ -648,6 +686,9 @@ export function GoodBlocksApp() {
                             activityId: next.activityId,
                             targetMinutes: next.target,
                             intention: next.intention,
+                            ticktickTaskId: next.task?.id,
+                            ticktickProjectId: next.task?.projectId,
+                            ticktickTitle: next.task?.title,
                           }),
                         });
                         setSheet(null);

@@ -67,6 +67,13 @@ export function asId(value: unknown): string | null {
   return value;
 }
 
+export function asTickTickId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
 export function asTarget(value: unknown): number | null | undefined {
   if (value === null || value === "open") return null;
   if (typeof value === "number" && Number.isInteger(value) && value >= 5 && value <= 180) return value;
