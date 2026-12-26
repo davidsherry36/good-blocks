@@ -96,12 +96,12 @@ function voiceFor(
   ticktickTitle: string | null,
   neverDone: boolean,
 ): string {
-  if (ticktickTitle) return `${ticktickTitle} is still open. ${minutes} minutes would move it.`;
-  if (neverDone) return `${activity.shortName} hasn't shown up yet. ${minutes} minutes is plenty.`;
-  if (days >= 4) return `${activity.shortName} has been quiet for ${days} days. ${minutes} minutes is plenty.`;
-  if (bucket === "morning") return `A ${minutes}-minute ${activity.shortName.toLowerCase()} would start the day cleanly.`;
-  if (bucket === "night") return `${activity.shortName} is a gentle place to land. ${minutes} minutes, then rest.`;
-  return `${activity.shortName} fits this stretch. ${minutes} minutes, then put the phone down.`;
+  if (ticktickTitle) return `${ticktickTitle} is still open. ${minutes} min moves it.`;
+  if (neverDone) return `${activity.shortName} is a clean first session. ${minutes} min.`;
+  if (days >= 4) return `${days} days since ${activity.shortName}. ${minutes} min gets it moving.`;
+  if (bucket === "morning") return `${minutes} min of ${activity.shortName} starts the day.`;
+  if (bucket === "night") return `${minutes} min of ${activity.shortName}, then stop.`;
+  return `${activity.shortName}, ${minutes} min. Then you're done.`;
 }
 
 export function rankCoachPicks(
@@ -205,13 +205,13 @@ function noteFromLog(text: string, activity: Activity, preservedPhrase?: string 
 
 export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
   const phrase = text.trim();
-  if (!phrase) return { kind: "none", line: "Say a block, or ask what fits." };
+  if (!phrase) return { kind: "none", line: "Name a block, or ask what fits." };
 
   if (looksLikeAsk(phrase) && !looksLikeLog(phrase)) {
     const minutes = askedMinutes(phrase);
     const lowEnergy = /\b(low energy|tired|gentle|easy)\b/i.test(phrase);
     const pick = rankCoachPicks(context, { minutes, lowEnergy })[0];
-    if (!pick) return { kind: "none", line: "Pin a Good Block and I can suggest one." };
+    if (!pick) return { kind: "none", line: "Pin a block and I can pick one." };
     return { kind: "suggest", pick };
   }
 

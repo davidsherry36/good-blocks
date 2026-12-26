@@ -349,11 +349,11 @@ function LiveCard({
           <BlockShape3D shape={timer.shape} color={timer.color} size={104} building={!paused} />
         </div>
         <div>
-          <div className="nm">{timer.ticktickTitle || timer.activityName}</div>
+          <div className="nm">{timer.megaTitle || timer.ticktickTitle || timer.activityName}</div>
           <div className="sub">
             <i className="pearl-dot" />
             {paused ? "Paused" : "Logging now"}
-            {timer.ticktickTitle ? ` · ${timer.activityName}` : ""}
+            {timer.megaTitle || timer.ticktickTitle ? ` · ${timer.activityName}` : ""}
             {timer.targetMinutes ? ` · ${timer.targetMinutes}m target` : " · Open"}
           </div>
         </div>

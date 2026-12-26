@@ -53,6 +53,8 @@ export type Timer = {
   ticktickTaskId: string | null;
   ticktickProjectId: string | null;
   ticktickTitle: string | null;
+  megaStoneId: string | null;
+  megaTitle: string | null;
 };
 
 export type AppState = {

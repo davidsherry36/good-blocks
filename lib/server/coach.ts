@@ -52,7 +52,7 @@ function cacheKey(context: CoachContext, swap: number): string {
     .map((block) => block.id)
     .sort()
     .join(",");
-  return ["v3", timeBucket(context.now), today, context.ticktickTitles.join("|"), String(swap)].join("::");
+  return ["v4", timeBucket(context.now), today, context.ticktickTitles.join("|"), String(swap)].join("::");
 }
 
 async function readCache(owner: string, key: string): Promise<CoachPick | null> {
@@ -123,7 +123,7 @@ async function aiNext(context: CoachContext, swap: number): Promise<CoachPick | 
   const fallback = heuristicNext(context, swap);
   const summary = compactCoachSummary(context);
   const raw = await askModel(
-    "You coach Good Blocks in one or two short warm lines. Reply with JSON only: {\"slug\":\"walk\",\"line\":\"...\"}. Pick one slug from the list. Never invent a slug.",
+    "You are a sharp friend helping with Good Blocks. Reply with JSON only: {\"slug\":\"walk\",\"line\":\"...\"}. One short line. Name a concrete move and a duration. No lectures, guilt, or pep talks. Pick one slug from the list. Never invent a slug.",
     JSON.stringify({ swap, ...summary }),
   );
   if (!raw) return fallback;

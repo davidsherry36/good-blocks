@@ -64,6 +64,8 @@ type TimerRow = {
   ticktick_task_id: string | null;
   ticktick_project_id: string | null;
   ticktick_title: string | null;
+  mega_stone_id: string | null;
+  mega_title: string | null;
 };
 
 function iso(value: Date | string): string {
@@ -132,6 +134,8 @@ function mapTimer(row: TimerRow): Timer {
     ticktickTaskId: row.ticktick_task_id ?? null,
     ticktickProjectId: row.ticktick_project_id ?? null,
     ticktickTitle: row.ticktick_title ?? null,
+    megaStoneId: row.mega_stone_id ?? null,
+    megaTitle: row.mega_title ?? null,
   };
 }
 
@@ -234,9 +238,11 @@ export async function loadState(owner: string, user: AuthUser, initial: string):
   const timers = await sql<TimerRow>(
     `select t.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
             t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention,
-            t.ticktick_task_id, t.ticktick_project_id, t.ticktick_title
+            t.ticktick_task_id, t.ticktick_project_id, t.ticktick_title,
+            t.mega_stone_id, m.title as mega_title
      from active_timers t
      join activities a on a.id = t.activity_id
+     left join mega_stones m on m.id = t.mega_stone_id and m.owner = t.owner
      where t.owner = $1`,
     [owner],
   );
@@ -350,6 +356,7 @@ export async function startTimer(
   targetMinutes: number | null,
   intention: string,
   link?: { taskId: string; projectId: string; title: string } | null,
+  megaStoneId?: string | null,
 ): Promise<"started" | "missing" | "busy"> {
   return withTransaction(async (query) => {
     const activity = await ownedActivity(query, owner, activityId);
@@ -359,10 +366,10 @@ export async function startTimer(
     await query(
       `insert into active_timers (
          owner, user_id, activity_id, started_at, accumulated_pause_ms, paused_at, target_minutes, intention,
-         ticktick_task_id, ticktick_project_id, ticktick_title, updated_at
+         ticktick_task_id, ticktick_project_id, ticktick_title, mega_stone_id, updated_at
        )
-       values ($1, $1, $2, now(), 0, null, $3, $4, $5, $6, $7, now())`,
-      [owner, activityId, targetMinutes, intention, link?.taskId ?? null, link?.projectId ?? null, link?.title ?? null],
+       values ($1, $1, $2, now(), 0, null, $3, $4, $5, $6, $7, $8, now())`,
+      [owner, activityId, targetMinutes, intention, link?.taskId ?? null, link?.projectId ?? null, link?.title ?? null, megaStoneId ?? null],
     );
     return "started";
   });
@@ -427,6 +434,7 @@ export async function stopTimer(
       `select t.activity_id, a.name, a.short_name, a.category, a.icon, a.shape, a.color,
               t.started_at, t.accumulated_pause_ms, t.paused_at, t.target_minutes, t.intention,
               t.ticktick_task_id, t.ticktick_project_id, t.ticktick_title,
+              t.mega_stone_id, null as mega_title,
               (t.accumulated_pause_ms + case
                  when t.paused_at is null then 0
                  else greatest(0, floor(extract(epoch from (now() - t.paused_at)) * 1000))::int
@@ -454,9 +462,9 @@ export async function stopTimer(
       await query(
         `insert into blocks (
            id, owner, user_id, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source,
-           ticktick_task_id, ticktick_project_id, ticktick_title, ticktick_completed
+           ticktick_task_id, ticktick_project_id, ticktick_title, ticktick_completed, mega_stone_id
          )
-         values ($1, $2, $2, $3, $4, $5, $6, $7, $8, 'timer', $9, $10, $11, false)`,
+         values ($1, $2, $2, $3, $4, $5, $6, $7, $8, 'timer', $9, $10, $11, false, $12)`,
         [
           blockId,
           owner,
@@ -469,8 +477,17 @@ export async function stopTimer(
           timer.ticktick_task_id,
           timer.ticktick_project_id,
           timer.ticktick_title,
+          timer.mega_stone_id,
         ],
       );
+      if (timer.mega_stone_id) {
+        const minutes = Math.max(1, Math.round((endedAt.getTime() - startedAt.getTime() - pauseMs) / 60000));
+        await query(
+          `insert into mega_sessions (id, owner, mega_id, block_id, minutes, note, started_at)
+           values ($1, $2, $3, $4, $5, $6, $7)`,
+          [randomUUID(), owner, timer.mega_stone_id, blockId, minutes, times?.intention ?? timer.intention ?? "", startedAt.toISOString()],
+        );
+      }
     }
     await query("delete from active_timers where owner = $1", [owner]);
     const slugRow = await query<{ slug: string | null }>("select slug from activities where id = $1", [timer.activity_id]);

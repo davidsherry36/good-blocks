@@ -632,14 +632,14 @@ input, textarea, select { font-size: 16px; }
   backdrop-filter: blur(18px);
   border-top: 1px solid var(--hairline);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   z-index: 20;
 }
 .tab-thumb {
   position: absolute;
   top: 8px;
   left: 10px;
-  width: calc((100% - 20px) / 4);
+  width: calc((100% - 20px) / 5);
   height: 56px;
   border-radius: 18px;
   background: #fff;
@@ -663,6 +663,32 @@ input, textarea, select { font-size: 16px; }
   z-index: 1;
 }
 .tabbar button.on { color: var(--ink); }
+.mega-screen { padding-bottom: 28px; }
+.mega-kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.mega-screen h1 { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 34px; font-weight: 500; }
+.mega-lead { margin: 4px 18px 14px; color: var(--ink-soft); }
+.mega-form, .mega-card, .mega-idea { margin: 0 18px 12px; padding: 14px; background: #fff; border: 1px solid var(--hairline); border-radius: 18px; }
+.mega-kind { display: flex; gap: 8px; margin: 8px 0 12px; }
+.mega-kind button { min-height: 36px; padding: 0 12px; border-radius: 999px; background: #f3efe6; }
+.mega-kind button.on { background: #1c1917; color: #fff; }
+.mega-section { margin-top: 8px; }
+.mega-section h2 { margin: 8px 18px; font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 22px; font-weight: 500; }
+.mega-card-main { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; background: transparent; }
+.mega-card-main span, .mega-idea span { display: grid; gap: 2px; min-width: 0; }
+.mega-card-main b, .mega-idea b, .mega-monument b { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 20px; font-weight: 500; }
+.mega-card-main small, .mega-idea small, .mega-monument small, .mega-session { color: var(--muted); font-size: 13px; }
+.mega-card-main em { color: var(--ink-soft); font-style: normal; font-size: 14px; }
+.mega-actions, .mega-inline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mega-inline input { flex: 1 1 120px; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 12px; background: #faf6ee; }
+.mega-inline input[aria-label="Session minutes"] { flex: 0 0 64px; }
+.mega-milestones { list-style: none; margin-top: 10px; display: grid; gap: 6px; }
+.mega-milestones button { width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; background: #f6f4ef; }
+.mega-milestones button.on { background: #e7f3ec; }
+.mega-idea { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; }
+.mega-idea span { min-width: 0; }
+.mega-idea b { font-size: 18px; line-height: 1.15; }
+.mega-sealed { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 18px 16px; }
+.mega-monument { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; background: #fff; border: 1px solid var(--hairline); border-radius: 18px; text-align: center; }
 .tabbar .badge {
   position: absolute;
   top: 4px;

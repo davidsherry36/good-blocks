@@ -59,7 +59,7 @@ export function CoachCard({
           </div>
         </div>
       ) : (
-        <p className="coach-wait">{error ?? "Looking for one good next block…"}</p>
+        <p className="coach-wait">{error ?? "Finding a next block…"}</p>
       )}
       <div className="coach-actions">
         <button

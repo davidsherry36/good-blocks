@@ -10,9 +10,10 @@ import { AddSheet } from "./AddSheet";
 import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
-import { HomeIcon, LogIcon, MenuIcon, ReportsIcon } from "./Icons";
+import { HomeIcon, LogIcon, MegaIcon, MenuIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
 import { ManifestoView } from "./ManifestoView";
+import { MegaStonesView } from "./MegaStonesView";
 import { MenuView } from "./MenuView";
 import { PinSheet } from "./PinSheet";
 import { ReportsView } from "./ReportsView";
@@ -23,7 +24,7 @@ import type { TickTickTask } from "@/lib/ticktick";
 import { StoneFinishProvider } from "./StoneFinish";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
 
-type Tab = "home" | "log" | "reports" | "menu" | "manifesto";
+type Tab = "home" | "log" | "mega" | "reports" | "menu" | "manifesto";
 
 let clockMs = 0;
 let clockTimer: number | null = null;
@@ -457,6 +458,28 @@ export function GoodBlocksApp() {
           />
         ) : null}
         {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} /> : null}
+        {tab === "mega" ? (
+          <MegaStonesView
+            busy={busy}
+            onLogged={async () => {
+              await refresh();
+            }}
+            onChip={async (megaId, title) => {
+              try {
+                setBusy(true);
+                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip", id: megaId }) });
+                setTab("home");
+                await refresh();
+                window.setTimeout(() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+              } catch (error) {
+                const err = error as Error & { code?: string };
+                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || `Could not start ${title}.`);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        ) : null}
         {tab === "reports" ? (
           <ReportsView
             blocks={state.blocks}
@@ -540,13 +563,14 @@ export function GoodBlocksApp() {
         <nav
           className="tabbar"
           aria-label="Main"
-          style={{ ["--tab-index" as string]: ["home", "log", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
+          style={{ ["--tab-index" as string]: ["home", "log", "mega", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
         >
           <i className="tab-thumb" />
           {(
             [
               ["home", "Home", HomeIcon],
               ["log", "Log", LogIcon],
+              ["mega", "Mega", MegaIcon],
               ["reports", "Reports", ReportsIcon],
               ["menu", "Menu", MenuIcon],
             ] as const

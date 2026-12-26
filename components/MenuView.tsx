@@ -191,7 +191,7 @@ export function MenuView({
       {error ? <div className="error">{error}</div> : null}
 
       <p className="hint" style={{ marginBottom: 12 }}>
-        Blocks are options. Log what you did, and leave the rest.
+        Log what you did. Leave the rest.
       </p>
       <button className="manifesto-link" type="button" onClick={onOpenManifesto}>
         Manifesto
