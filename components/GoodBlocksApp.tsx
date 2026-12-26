@@ -428,6 +428,13 @@ export function GoodBlocksApp() {
                 maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
               }, "Block logged")
             }
+            onRememberPhrase={async (phrase, activityId) => {
+              const saved = await api<{ aliases: { phrase: string; activityId: string }[] }>("/api/aliases", {
+                method: "PUT",
+                body: JSON.stringify({ phrase, activityId }),
+              });
+              setState((current) => (current ? { ...current, aliases: saved.aliases } : current));
+            }}
             onAddAndLog={(input) =>
               run(async () => {
                 const created = await api<{ id: string | null }>("/api/activities", {

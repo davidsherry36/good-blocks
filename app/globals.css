@@ -1288,6 +1288,60 @@ input, textarea, select { font-size: 16px; }
   background: transparent;
   outline: none;
 }
+.tell-bar input::placeholder {
+  color: var(--faint);
+  font-size: 13px;
+}
+.tell-help {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.tell-preview {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  background: #f6f4ef;
+}
+.tell-match {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tell-match b {
+  display: block;
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.tell-match small {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.tell-preview em {
+  color: var(--ink);
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-style: normal;
+  font-size: 15px;
+}
+.tell-alias, .tell-remembered {
+  justify-self: start;
+  max-width: 100%;
+  border: 1px solid var(--hairline);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+.tell-remembered { border-color: transparent; background: transparent; padding: 0; color: var(--ink-soft); }
+.tell-secondary { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick-bar {
   display: flex;
   align-items: center;

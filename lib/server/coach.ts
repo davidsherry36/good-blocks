@@ -41,6 +41,7 @@ export async function coachContext(owner: string, user: AuthUser, timeZone?: str
     blocks: state.blocks,
     ticktickTitles: await ticktickTitles(owner),
     timeZone,
+    aliases: state.aliases,
   };
 }
 
@@ -150,8 +151,8 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
   if (!apiKey()) return fallback;
   const summary = compactCoachSummary(context);
   const raw = await askModel(
-    "Classify the user line for Good Blocks. JSON only. If they want a suggestion: {\"kind\":\"suggest\",\"slug\":\"walk\",\"line\":\"...\"}. If they are logging a known block: {\"kind\":\"log\",\"slug\":\"guitar\",\"minutes\":20,\"note\":\"fingerpicking\",\"line\":\"...\"}. If the activity is not in the catalog: {\"kind\":\"unmatched\",\"title\":\"Mobility\",\"minutes\":10,\"note\":\"\",\"line\":\"...\"}. Use only listed slugs for known blocks. Keep line to 1-2 short sentences.",
-    JSON.stringify({ text: text.slice(0, 240), ...summary }),
+    "Classify the user line for Good Blocks. JSON only. If they want a suggestion: {\"kind\":\"suggest\",\"slug\":\"walk\",\"line\":\"...\"}. If they are logging a known block or a close synonym of one: {\"kind\":\"log\",\"slug\":\"workout\",\"minutes\":10,\"note\":\"mobility\",\"line\":\"...\"}. Map close activities onto an existing slug, for example mobility onto workout. If nothing fits: {\"kind\":\"unmatched\",\"title\":\"Mobility\",\"minutes\":10,\"note\":\"\",\"line\":\"...\"}. Use only listed slugs for known blocks. Keep line to 1-2 short sentences.",
+    JSON.stringify({ text: text.slice(0, 240), aliases: context.aliases ?? [], ...summary }),
   );
   if (!raw) return fallback;
   const parsed = parseJson(raw);
@@ -170,7 +171,19 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
     const local = fallback.kind === "log" || fallback.kind === "unmatched" ? fallback : null;
     const endedAt = local ? new Date(local.endedAt) : context.now;
     const startedAt = local ? new Date(local.startedAt) : new Date(endedAt.getTime() - minutes * 60_000);
-    const note = typeof parsed.note === "string" ? parsed.note.trim().slice(0, 140) : "";
+    const localNote = fallback.kind === "log" ? fallback.note : "";
+    const aiNote = typeof parsed.note === "string" ? parsed.note.trim().slice(0, 140) : "";
+    const preserved = fallback.kind === "log" ? fallback.note : "";
+    const note = [preserved, aiNote && !preserved.toLowerCase().includes(aiNote.toLowerCase()) ? aiNote : ""]
+      .filter(Boolean)
+      .join(preserved && aiNote ? " · " : "")
+      .slice(0, 140) || localNote;
+    const rememberPhrase =
+      fallback.kind === "log" && fallback.activityId === activity.id
+        ? fallback.rememberPhrase
+        : fallback.kind === "unmatched"
+          ? fallback.title.toLowerCase()
+          : null;
     return {
       kind: "log",
       activityId: activity.id,
@@ -180,13 +193,12 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
       startedAt: startedAt.toISOString(),
       endedAt: endedAt.toISOString(),
       line: typeof parsed.line === "string" ? parsed.line.trim().slice(0, 160) : `${activity.name} · ${minutes} min`,
+      rememberPhrase,
+      matchSource: fallback.kind === "log" && fallback.activityId === activity.id ? fallback.matchSource : rememberPhrase ? "synonym" : "exact",
     };
   }
   if (parsed?.kind === "unmatched" || (parsed?.kind === "log" && typeof parsed.slug !== "string")) {
-    if (fallback.kind === "unmatched") {
-      const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim().slice(0, 60) : fallback.title;
-      return { ...fallback, title, line: `${title} · ${fallback.minutes} min` };
-    }
+    if (fallback.kind === "log" || fallback.kind === "unmatched") return fallback;
   }
   return fallback;
 }

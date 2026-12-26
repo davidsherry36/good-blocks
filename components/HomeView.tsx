@@ -40,6 +40,7 @@ export function HomeView({
   onStartedAt,
   onQuickSave,
   onAddAndLog,
+  onRememberPhrase,
   onFocusTimer,
   onEditBlock,
   intentions,
@@ -67,6 +68,7 @@ export function HomeView({
   onStartedAt: (startedAt: Date) => void;
   onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
   onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onRememberPhrase: (phrase: string, activityId: string) => Promise<void> | void;
   onFocusTimer: () => void;
   onEditBlock: (block: Block) => void;
   intentions: string[];
@@ -126,10 +128,14 @@ export function HomeView({
 
       <TellGoodBlocks
         activities={state.activities}
+        aliases={state.aliases ?? []}
+        pins={state.pins}
+        blocks={state.blocks}
         busy={busy}
         onStart={onStartSuggested}
         onLog={onQuickSave}
         onAddAndLog={onAddAndLog}
+        onRemember={onRememberPhrase}
       />
 
       <TodayStack

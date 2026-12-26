@@ -67,12 +67,18 @@ export type AppState = {
   weekReflection: string;
   intentions: { activityId: string; position: number }[];
   intentionDay: string;
+  aliases: PhraseAlias[];
 };
 
 export type AuthStatus = {
   needsSetup: boolean;
   authenticated: boolean;
   user: { name: string; email: string; isOwner: boolean } | null;
+};
+
+export type PhraseAlias = {
+  phrase: string;
+  activityId: string;
 };
 
 export type TargetMinutes = number | null;

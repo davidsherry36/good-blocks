@@ -1,58 +1,91 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
-import type { CoachAsk } from "@/lib/coach";
+import { heuristicAsk, type CoachAsk } from "@/lib/coach";
 import { dictationFallbackMessage, speechSupported, startDictation, type DictationHandle } from "@/lib/dictate";
-import type { Activity } from "@/lib/types";
+import { formatRange, sameDay } from "@/lib/time";
+import type { Activity, Block, PhraseAlias } from "@/lib/types";
+import { BlockShape3D } from "./BlockShape3D";
 import { MicIcon } from "./Icons";
+
+function previewWhen(startedAt: string, endedAt: string): string {
+  const start = new Date(startedAt);
+  const day = sameDay(start, new Date()) ? "Today" : start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `${day} ${formatRange(startedAt, endedAt)}`;
+}
 
 export function TellGoodBlocks({
   activities,
+  aliases,
+  pins,
+  blocks,
   busy,
   onStart,
   onLog,
   onAddAndLog,
+  onRemember,
 }: {
   activities: Activity[];
+  aliases: PhraseAlias[];
+  pins: string[];
+  blocks: Block[];
   busy: boolean;
   onStart: (activity: Activity, minutes: number) => void;
   onLog: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
   onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onRemember: (phrase: string, activityId: string) => Promise<void> | void;
 }) {
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<CoachAsk | null>(null);
-  const [working, setWorking] = useState(false);
+  const [remote, setRemote] = useState<{ phrase: string; answer: CoachAsk } | null>(null);
   const [switchId, setSwitchId] = useState("");
+  const [remembered, setRemembered] = useState<string | null>(null);
   const session = useRef<DictationHandle | null>(null);
   const visible = activities.filter((activity) => !activity.archived && activity.slug !== "one-off");
+  const timeZone = typeof Intl === "undefined" ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const local = useMemo(() => {
+    const phrase = text.trim();
+    if (!phrase) return null;
+    return heuristicAsk(phrase, {
+      now: new Date(),
+      activities,
+      pins,
+      blocks,
+      ticktickTitles: [],
+      timeZone,
+      aliases,
+    });
+  }, [activities, aliases, blocks, pins, text, timeZone]);
+
+  const answer = remote?.phrase === text.trim() ? remote.answer : local;
 
   useEffect(() => {
     return () => session.current?.stop();
   }, []);
 
-  async function submit(next = text) {
-    const phrase = next.trim();
-    if (!phrase || working) return;
-    setWorking(true);
-    setHint(null);
-    setSwitchId("");
-    try {
-      const result = await api<CoachAsk>("/api/coach/ask", {
+  useEffect(() => {
+    const phrase = text.trim();
+    if (phrase.length < 3) return;
+    const timer = window.setTimeout(() => {
+      void api<CoachAsk>("/api/coach/ask", {
         method: "POST",
-        body: JSON.stringify({
-          text: phrase,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        }),
-      });
-      setAnswer(result);
-    } catch (error) {
-      setHint(error instanceof Error ? error.message : "Could not read that just now.");
-    } finally {
-      setWorking(false);
-    }
+        body: JSON.stringify({ text: phrase, timeZone }),
+      })
+        .then((result) => setRemote({ phrase, answer: result }))
+        .catch(() => undefined);
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [text, timeZone, aliases]);
+
+  function clearDraft() {
+    setText("");
+    setRemote(null);
+    setSwitchId("");
+    setRemembered(null);
+    setHint(null);
   }
 
   function toggleMic() {
@@ -68,10 +101,11 @@ export function TellGoodBlocks({
     }
     setListening(true);
     session.current = startDictation({
-      onText: (spoken, meta) => {
-        if (!meta.final) return;
+      onText: (spoken) => {
         setText(spoken.slice(0, 240));
-        void submit(spoken.slice(0, 240));
+        setSwitchId("");
+        setRemembered(null);
+        setRemote(null);
       },
       onFallback: (reason) => setHint(reason),
       onError: (message) => setHint(message),
@@ -82,8 +116,31 @@ export function TellGoodBlocks({
     });
   }
 
+  const logAnswer = answer?.kind === "log" ? answer : null;
+  const unmatched = answer?.kind === "unmatched" ? answer : null;
+  const chosenId = switchId || logAnswer?.activityId || "";
+  const chosen = visible.find((activity) => activity.id === chosenId) ?? null;
   const suggested = answer?.kind === "suggest" ? activities.find((item) => item.id === answer.pick.activityId) ?? null : null;
-  const logTarget = answer?.kind === "log" || answer?.kind === "unmatched" ? answer : null;
+  const rememberPhrase = logAnswer?.rememberPhrase && !remembered ? logAnswer.rememberPhrase : null;
+  const canLog = Boolean(chosen && (logAnswer || unmatched));
+
+  function logChosen() {
+    const target = logAnswer ?? unmatched;
+    if (!chosen || !target || busy) return;
+    onLog({
+      activityId: chosen.id,
+      startedAt: target.startedAt,
+      endedAt: target.endedAt,
+      intention: logAnswer?.note || unmatched?.title.toLowerCase() || "",
+    });
+    clearDraft();
+  }
+
+  async function rememberChosen() {
+    if (!rememberPhrase || !chosen) return;
+    await onRemember(rememberPhrase, chosen.id);
+    setRemembered(rememberPhrase);
+  }
 
   return (
     <section className="tell-card" aria-label="Tell Good Blocks">
@@ -91,17 +148,24 @@ export function TellGoodBlocks({
         className="tell-bar"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          if (answer?.kind === "suggest" && suggested) {
+            onStart(suggested, answer.pick.minutes);
+            clearDraft();
+            return;
+          }
+          if (canLog) logChosen();
         }}
       >
         <input
           value={text}
           maxLength={240}
-          placeholder="Tell Good Blocks"
+          placeholder="10 min mobility at 7:30, or ask"
           aria-label="Tell Good Blocks"
           onChange={(event) => {
             setText(event.target.value);
-            setAnswer(null);
+            setSwitchId("");
+            setRemembered(null);
+            setRemote(null);
           }}
         />
         <button
@@ -114,27 +178,60 @@ export function TellGoodBlocks({
           <MicIcon />
         </button>
       </form>
+      <p className="tell-help">Matches as you type and learns shortcuts like mobility → Workout.</p>
       {hint ? <p className="hint">{hint}</p> : null}
+
       {answer?.kind === "suggest" && suggested ? (
-        <div className="tell-answer">
+        <div className="tell-preview" aria-live="polite">
+          <div className="tell-match">
+            <BlockShape3D shape={suggested.shape} color={suggested.color} size={36} shadow={false} />
+            <span>
+              <b>{suggested.shortName}</b>
+              <small>{answer.pick.minutes} min · suggestion</small>
+            </span>
+          </div>
           <p>{answer.pick.line}</p>
-          <button className="coach-start" type="button" disabled={busy} onClick={() => onStart(suggested, answer.pick.minutes)}>
+          <button className="coach-start" type="button" disabled={busy} onClick={() => { onStart(suggested, answer.pick.minutes); clearDraft(); }}>
             Start {suggested.shortName}
           </button>
         </div>
       ) : null}
-      {logTarget ? (
-        <div className="tell-answer">
-          <p>{logTarget.line}</p>
-          {logTarget.note ? <em>{logTarget.note}</em> : null}
+
+      {logAnswer || unmatched ? (
+        <div className="tell-preview" aria-live="polite">
+          {chosen ? (
+            <div className="tell-match">
+              <BlockShape3D shape={chosen.shape} color={chosen.color} size={36} shadow={false} />
+              <span>
+                <b>{chosen.name}</b>
+                <small>
+                  {(logAnswer ?? unmatched)!.minutes} min · {previewWhen((logAnswer ?? unmatched)!.startedAt, (logAnswer ?? unmatched)!.endedAt)}
+                </small>
+              </span>
+            </div>
+          ) : (
+            <p>{unmatched?.line}</p>
+          )}
+          {logAnswer?.note ? <em>{logAnswer.note}</em> : unmatched ? <em>{unmatched.title}</em> : null}
+          {rememberPhrase && chosen ? (
+            <button className="tell-alias" type="button" onClick={() => void rememberChosen()}>
+              Matched to {chosen.shortName} · Remember &apos;{rememberPhrase}&apos; → {chosen.shortName}
+            </button>
+          ) : null}
+          {remembered && chosen ? (
+            <p className="tell-remembered">Remembered &apos;{remembered}&apos; → {chosen.shortName}</p>
+          ) : null}
+          {logAnswer?.matchSource === "learned" && logAnswer.note ? (
+            <p className="tell-remembered">Matched to {chosen?.shortName ?? logAnswer.activityName} · {logAnswer.note}</p>
+          ) : null}
           <label className="tell-switch">
-            <span>Use a Good Block</span>
+            <span>{chosen ? "Use a different Good Block" : "Match to a Good Block"}</span>
             <select
               aria-label="Switch to an existing Good Block"
-              value={switchId || (answer?.kind === "log" ? answer.activityId : "")}
+              value={chosenId}
               onChange={(event) => setSwitchId(event.target.value)}
             >
-              <option value="">{answer?.kind === "unmatched" ? "Choose a block" : "Keep this match"}</option>
+              <option value="">Choose a block</option>
               {visible.map((activity) => (
                 <option key={activity.id} value={activity.id}>
                   {activity.name}
@@ -142,70 +239,55 @@ export function TellGoodBlocks({
               ))}
             </select>
           </label>
-          {switchId || answer?.kind === "log" ? (
-            <button
-              className="coach-start"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                onLog({
-                  activityId: switchId || (answer?.kind === "log" ? answer.activityId : ""),
-                  startedAt: logTarget.startedAt,
-                  endedAt: logTarget.endedAt,
-                  intention: logTarget.note,
-                });
-                setAnswer(null);
-                setText("");
-                setSwitchId("");
-              }}
-            >
-              Log it
+          {canLog ? (
+            <button className="coach-start" type="button" disabled={busy} onClick={logChosen}>
+              Log
             </button>
           ) : null}
-          {answer?.kind === "unmatched" ? (
-            <>
+          {unmatched || rememberPhrase ? (
+            <div className="tell-secondary">
               <button
-                className="coach-start"
+                className="coach-swap"
                 type="button"
                 disabled={busy}
                 onClick={() => {
+                  const target = unmatched ?? logAnswer;
+                  if (!target) return;
                   onAddAndLog({
-                    name: answer.title,
-                    startedAt: answer.startedAt,
-                    endedAt: answer.endedAt,
-                    intention: answer.note,
+                    name: unmatched?.title ?? rememberPhrase ?? target.line,
+                    startedAt: target.startedAt,
+                    endedAt: target.endedAt,
+                    intention: target.note,
                   });
-                  setAnswer(null);
-                  setText("");
-                  setSwitchId("");
+                  clearDraft();
                 }}
               >
-                Add as new Good Block & log
+                Create new Good Block
               </button>
               <button
                 className="coach-swap"
                 type="button"
                 disabled={busy}
                 onClick={() => {
+                  const target = unmatched ?? logAnswer;
+                  if (!target) return;
                   onLog({
                     activityId: "",
-                    startedAt: answer.startedAt,
-                    endedAt: answer.endedAt,
-                    intention: answer.note,
-                    oneOffName: answer.title,
+                    startedAt: target.startedAt,
+                    endedAt: target.endedAt,
+                    intention: target.note,
+                    oneOffName: unmatched?.title ?? rememberPhrase ?? "One-off block",
                   });
-                  setAnswer(null);
-                  setText("");
-                  setSwitchId("");
+                  clearDraft();
                 }}
               >
-                Log as one-off block
+                Log as one-off
               </button>
-            </>
+            </div>
           ) : null}
         </div>
       ) : null}
-      {answer?.kind === "none" ? <p className="hint">{answer.line}</p> : null}
+      {answer?.kind === "none" && text.trim() ? <p className="hint">{answer.line}</p> : null}
     </section>
   );
 }

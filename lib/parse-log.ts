@@ -1,6 +1,14 @@
 import { defaultMinutesFor } from "./catalog";
 import { addDays, startOfDay, zonedLocalTime } from "./time";
-import type { Activity } from "./types";
+import type { Activity, PhraseAlias } from "./types";
+
+export type MatchSource = "exact" | "learned" | "synonym";
+
+export type ActivityMatch = {
+  activity: Activity;
+  source: MatchSource;
+  phrase: string | null;
+};
 
 export type ParsedLog = {
   phrase: string;
@@ -11,6 +19,9 @@ export type ParsedLog = {
   endedAt: Date;
   intention: string;
   matched: boolean;
+  matchSource: MatchSource | null;
+  rememberPhrase: string | null;
+  preservedPhrase: string | null;
 };
 
 const ALIASES: Record<string, string[]> = {
@@ -41,6 +52,13 @@ const ALIASES: Record<string, string[]> = {
     "with baby",
     "penny",
   ],
+};
+
+const SYNONYMS: Record<string, string[]> = {
+  workout: ["mobility", "stretch", "stretching", "yoga", "pilates", "run", "running", "jog", "jogging", "strength", "weights"],
+  walk: ["stroll", "hike", "hiking"],
+  read: ["kindle"],
+  guitar: ["ukulele", "uke"],
 };
 
 const WORD_VALUE: Record<string, number> = {
@@ -232,6 +250,17 @@ function scoreActivity(activity: Activity, text: string): number {
   return score;
 }
 
+export function normalizePhrase(text: string): string {
+  return normalize(text);
+}
+
+function phraseInText(text: string, phrase: string): boolean {
+  const needle = normalize(phrase);
+  if (!needle) return false;
+  const pattern = new RegExp(`(?:^|\\s)${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|\\s)`);
+  return pattern.test(normalize(text));
+}
+
 export function matchActivity(activities: Activity[], text: string): Activity | null {
   const visible = activities.filter((activity) => !activity.archived);
   let best: Activity | null = null;
@@ -244,6 +273,28 @@ export function matchActivity(activities: Activity[], text: string): Activity | 
     }
   }
   return bestScore >= 40 ? best : null;
+}
+
+export function matchLogActivity(activities: Activity[], text: string, aliases: PhraseAlias[] = []): ActivityMatch | null {
+  const visible = activities.filter((activity) => !activity.archived && activity.slug !== "one-off");
+  const exact = matchActivity(visible, text);
+  if (exact) return { activity: exact, source: "exact", phrase: null };
+
+  const learned = [...aliases]
+    .map((alias) => ({ ...alias, phrase: normalize(alias.phrase) }))
+    .filter((alias) => alias.phrase && phraseInText(text, alias.phrase))
+    .sort((a, b) => b.phrase.length - a.phrase.length)[0];
+  if (learned) {
+    const activity = visible.find((item) => item.id === learned.activityId);
+    if (activity) return { activity, source: "learned", phrase: learned.phrase };
+  }
+
+  for (const activity of visible) {
+    const synonyms = activity.slug ? SYNONYMS[activity.slug] ?? [] : [];
+    const hit = synonyms.find((synonym) => phraseInText(text, synonym));
+    if (hit) return { activity, source: "synonym", phrase: hit };
+  }
+  return null;
 }
 
 function atLocal(day: Date, hour: number, minute: number): Date {
@@ -263,9 +314,16 @@ export function guessLogTitle(text: string): string {
   return cleaned.replace(/\b\w/g, (letter) => letter.toUpperCase()).slice(0, 60);
 }
 
-export function parseLogPhrase(text: string, activities: Activity[], now = new Date(), timeZone?: string): ParsedLog {
+export function parseLogPhrase(
+  text: string,
+  activities: Activity[],
+  now = new Date(),
+  timeZone?: string,
+  aliases: PhraseAlias[] = [],
+): ParsedLog {
   const phrase = text.trim();
-  const activity = matchActivity(activities, phrase);
+  const match = matchLogActivity(activities, phrase, aliases);
+  const activity = match?.activity ?? null;
   const duration = extractDurationMinutes(phrase) ?? defaultMinutesFor(activity?.slug);
   const timeRef = extractTimeRef(phrase, now);
   const day = addDays(startOfDay(now), timeRef.dayOffset);
@@ -303,5 +361,8 @@ export function parseLogPhrase(text: string, activities: Activity[], now = new D
     endedAt,
     intention: phrase.slice(0, 280),
     matched: Boolean(activity),
+    matchSource: match?.source ?? null,
+    rememberPhrase: match?.source === "synonym" ? match.phrase : null,
+    preservedPhrase: match?.source === "learned" || match?.source === "synonym" ? match.phrase : null,
   };
 }

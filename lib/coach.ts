@@ -1,7 +1,7 @@
 import { defaultMinutesFor } from "./catalog";
 import { extractDurationMinutes, extractTimeRef, guessLogTitle, matchActivity, parseLogPhrase } from "./parse-log";
 import { blockDurationMs, sameDay, startOfDay } from "./time";
-import type { Activity, Block } from "./types";
+import type { Activity, Block, PhraseAlias } from "./types";
 
 export type CoachPick = {
   activityId: string;
@@ -25,6 +25,8 @@ export type CoachAsk =
       startedAt: string;
       endedAt: string;
       line: string;
+      rememberPhrase: string | null;
+      matchSource: "exact" | "learned" | "synonym";
     }
   | {
       kind: "unmatched";
@@ -44,6 +46,7 @@ export type CoachContext = {
   blocks: Block[];
   ticktickTitles: string[];
   timeZone?: string;
+  aliases?: PhraseAlias[];
 };
 
 const LOW_ENERGY = new Set(["walk", "unplug", "read", "smoothie", "sauna", "healthy", "with-baby"]);
@@ -175,7 +178,7 @@ function looksLikeLog(text: string): boolean {
   return /\b(just|did|done|finished|practiced|walked|called|read|logged|for \d)\b/i.test(text);
 }
 
-function noteFromLog(text: string, activity: Activity): string {
+function noteFromLog(text: string, activity: Activity, preservedPhrase?: string | null): string {
   let cleaned = text.replace(/\b(just|i|I've|i've)\b/gi, " ");
   const labels = [activity.name, activity.shortName];
   for (const label of labels) {
@@ -189,7 +192,11 @@ function noteFromLog(text: string, activity: Activity): string {
     .replace(/[.,]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!cleaned || cleaned.length < 3) return "";
+  const preserved = preservedPhrase?.trim() ?? "";
+  if (preserved && !cleaned.toLowerCase().includes(preserved.toLowerCase())) {
+    cleaned = cleaned ? `${preserved} · ${cleaned}` : preserved;
+  }
+  if (!cleaned || cleaned.length < 3) return preserved.slice(0, 140);
   return cleaned.slice(0, 140);
 }
 
@@ -205,10 +212,10 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
     return { kind: "suggest", pick };
   }
 
-  const parsed = parseLogPhrase(phrase, context.activities, context.now, context.timeZone);
+  const parsed = parseLogPhrase(phrase, context.activities, context.now, context.timeZone, context.aliases ?? []);
   if (parsed.matched && parsed.activityId && parsed.activityName) {
     const matched = context.activities.find((activity) => activity.id === parsed.activityId);
-    const note = matched ? noteFromLog(phrase, matched) : "";
+    const note = matched ? noteFromLog(phrase, matched, parsed.preservedPhrase) : "";
     return {
       kind: "log",
       activityId: parsed.activityId,
@@ -218,6 +225,8 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
       startedAt: parsed.startedAt.toISOString(),
       endedAt: parsed.endedAt.toISOString(),
       line: `${parsed.activityName} · ${parsed.durationMinutes} min`,
+      rememberPhrase: parsed.rememberPhrase,
+      matchSource: parsed.matchSource ?? "exact",
     };
   }
 

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_ACTIVITIES, DEFAULT_PIN_SLUGS } from "../catalog";
 import { isBlockShape, isMineralColor, resolveShape } from "../shapes";
 import { dayKey, startOfWeek } from "../time";
-import type { Activity, AppState, Block, CategoryId, Timer } from "../types";
+import type { Activity, AppState, Block, CategoryId, PhraseAlias, Timer } from "../types";
 import type { AuthUser } from "./auth";
 import { sql, withTransaction, type QueryFn } from "./db";
 
@@ -257,7 +257,42 @@ export async function loadState(owner: string, user: AuthUser, initial: string):
     weekReflection: reflections[0]?.note ?? "",
     intentions: await listIntentions(owner, dayKey(new Date())),
     intentionDay: dayKey(new Date()),
+    aliases: await listPhraseAliases(owner),
   };
+}
+
+export async function listPhraseAliases(owner: string): Promise<PhraseAlias[]> {
+  const rows = await sql<{ phrase: string; activity_id: string }>(
+    "select phrase, activity_id from phrase_aliases where owner = $1 order by phrase",
+    [owner],
+  );
+  return rows.map((row) => ({ phrase: row.phrase, activityId: row.activity_id }));
+}
+
+export async function savePhraseAlias(owner: string, phrase: string, activityId: string): Promise<"saved" | "missing" | "full"> {
+  const cleaned = phrase.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 40);
+  if (!cleaned) return "missing";
+  const owned = await sql<{ id: string }>(
+    "select id from activities where owner = $1 and id = $2 and archived = false and coalesce(slug, '') <> 'one-off'",
+    [owner, activityId],
+  );
+  if (!owned[0]) return "missing";
+  const count = await sql<{ n: number }>("select count(*)::int as n from phrase_aliases where owner = $1", [owner]);
+  const existing = await sql<{ phrase: string }>("select phrase from phrase_aliases where owner = $1 and phrase = $2", [owner, cleaned]);
+  if (!existing[0] && (count[0]?.n ?? 0) >= 80) return "full";
+  await sql(
+    `insert into phrase_aliases (owner, phrase, activity_id)
+     values ($1, $2, $3)
+     on conflict (owner, phrase) do update set activity_id = excluded.activity_id`,
+    [owner, cleaned, activityId],
+  );
+  return "saved";
+}
+
+export async function deletePhraseAlias(owner: string, phrase: string): Promise<void> {
+  const cleaned = phrase.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 40);
+  if (!cleaned) return;
+  await sql("delete from phrase_aliases where owner = $1 and phrase = $2", [owner, cleaned]);
 }
 
 export async function listIntentions(owner: string, day: string): Promise<{ activityId: string; position: number }[]> {
