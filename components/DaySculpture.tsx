@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { formatSteps, isWalkActivity } from "@/lib/catalog";
-import { resolveShape } from "@/lib/shapes";
 import { blockDurationMs, formatDuration, formatRange, timerElapsedMs } from "@/lib/time";
 import type { Activity, Block, Timer } from "@/lib/types";
-import { BlockShape3D, CeramicPearl } from "./BlockShape3D";
+import { StoneCairn } from "./StoneCairn";
+import { StoneMark } from "./StoneMark";
 
 type Piece = {
   id: string;
@@ -51,7 +51,7 @@ export function DaySculpture({
       .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
       .map((block) => {
         const activity = activities.find((item) => item.id === block.activityId);
-        const shape = resolveShape(block.shape || activity?.shape || "cube");
+        const shape = block.shape || activity?.shape || "focus";
         return {
           id: block.id,
           name: block.ticktickTitle || block.activityName,
@@ -70,7 +70,7 @@ export function DaySculpture({
       });
     if (timer && now != null) {
       const activity = activities.find((item) => item.id === timer.activityId);
-      const shape = resolveShape(timer.shape || activity?.shape || "cube");
+      const shape = timer.shape || activity?.shape || "focus";
       next.push({
         id: "live",
         name: timer.ticktickTitle || timer.activityName,
@@ -103,68 +103,58 @@ export function DaySculpture({
               ))}
             </div>
           ) : (
-            <div className="day-tray-grid">
-              {intentions.map((activity, index) => (
-                <div
-                  key={`plan-${activity.id}`}
-                  className="day-sculpture-piece planned"
-                  draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData("text/intention-id", activity.id);
-                    event.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const moving = event.dataTransfer.getData("text/intention-id");
-                    if (!moving || !onReorderIntentions) return;
-                    const ids = intentions.map((item) => item.id).filter((id) => id !== moving);
-                    const at = ids.indexOf(activity.id);
-                    ids.splice(at < 0 ? ids.length : at, 0, moving);
-                    onReorderIntentions(ids);
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="planned-hit"
-                    aria-label={`Start planned ${activity.name}`}
-                    onClick={() => onActivate?.(activity)}
-                  >
-                    <BlockShape3D shape={activity.shape} color={activity.color} size={index === 0 ? 72 : 72} shadow={false} />
-                  </button>
-                  <button
-                    type="button"
-                    className="planned-remove"
-                    aria-label={`Remove ${activity.name} from today`}
-                    onClick={() => onRemoveIntention?.(activity.id)}
-                  >
-                    ×
-                  </button>
+            <div className="day-cairn">
+              {intentions.length > 0 ? (
+                <div className="day-cairn-plans">
+                  {intentions.map((activity) => (
+                    <div
+                      key={`plan-${activity.id}`}
+                      className="day-sculpture-piece planned"
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData("text/intention-id", activity.id);
+                        event.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const moving = event.dataTransfer.getData("text/intention-id");
+                        if (!moving || !onReorderIntentions) return;
+                        const ids = intentions.map((item) => item.id).filter((id) => id !== moving);
+                        const at = ids.indexOf(activity.id);
+                        ids.splice(at < 0 ? ids.length : at, 0, moving);
+                        onReorderIntentions(ids);
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="planned-hit"
+                        aria-label={`Start planned ${activity.name}`}
+                        onClick={() => onActivate?.(activity)}
+                      >
+                        <StoneMark stone={activity.shape} width={72} />
+                      </button>
+                      <button
+                        type="button"
+                        className="planned-remove"
+                        aria-label={`Remove ${activity.name} from today`}
+                        onClick={() => onRemoveIntention?.(activity.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-              {pieces.map((piece, index) => (
-                <button
-                  key={piece.id}
-                  type="button"
-                  className={`day-sculpture-piece${piece.span === 2 ? " span-2" : ""}${piece.building ? " settling" : ""}${selected === piece.id ? " on" : ""}`}
-                  aria-label={`${piece.name}, ${formatDuration(piece.minutes * 60000)}`}
-                  onClick={() => setSelected((current) => (current === piece.id ? null : piece.id))}
-                >
-                  <BlockShape3D
-                    shape={piece.shape}
-                    color={piece.color}
-                    size={piece.span === 2 ? 92 : 72}
-                    building={piece.building}
-                    shadow={false}
-                  />
-                  {index > 0 && index % 4 === 0 ? (
-                    <span className="day-sculpture-pearl">
-                      <CeramicPearl size={11} />
-                    </span>
-                  ) : null}
-                </button>
-              ))}
+              ) : null}
+              {pieces.length > 0 ? (
+                <StoneCairn
+                  width={280}
+                  pieces={pieces.map((piece) => ({ id: piece.id, stone: piece.shape, label: `${piece.name}, ${formatDuration(piece.minutes * 60000)}` }))}
+                  selectedId={selected}
+                  onSelect={(id) => setSelected((current) => (current === id ? null : id))}
+                />
+              ) : null}
             </div>
           )}
         </div>

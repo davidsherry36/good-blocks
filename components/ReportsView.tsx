@@ -511,7 +511,7 @@ function DayView({
       <SummaryStrip blocks={blocks} />
       <div className="card day-sculpture-card">
         <div className="ttl">
-          <div className="a">The day's tray</div>
+          <div className="a">The day&apos;s tray</div>
           <div className="b">Tap a piece</div>
         </div>
         <DaySculpture blocks={blocks} activities={activities} onOpen={onEdit} />

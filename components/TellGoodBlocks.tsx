@@ -6,7 +6,7 @@ import { heuristicAsk, type CoachAsk } from "@/lib/coach";
 import { dictationFallbackMessage, speechSupported, startDictation, type DictationHandle } from "@/lib/dictate";
 import { formatRange, sameDay } from "@/lib/time";
 import type { Activity, Block, PhraseAlias } from "@/lib/types";
-import { BlockShape3D } from "./BlockShape3D";
+import { StoneMark } from "./StoneMark";
 import { MicIcon } from "./Icons";
 
 function previewWhen(startedAt: string, endedAt: string): string {
@@ -33,7 +33,7 @@ export function TellGoodBlocks({
   busy: boolean;
   onStart: (activity: Activity, minutes: number) => void;
   onLog: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
-  onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string; category?: "body" | "people" | "craft" | "wealth"; stoneId?: string }) => void;
   onRemember: (phrase: string, activityId: string) => Promise<void> | void;
 }) {
   const [text, setText] = useState("");
@@ -174,7 +174,7 @@ export function TellGoodBlocks({
 
       {answer?.kind === "suggest" && suggested ? (
         <div className="tell-assign" aria-live="polite">
-          <BlockShape3D shape={suggested.shape} color={suggested.color} size={32} shadow={false} />
+          <StoneMark stone={suggested.shape} width={44} />
           <span>
             <b>{suggested.shortName}</b>
             <small>{answer.pick.minutes} min</small>
@@ -189,7 +189,7 @@ export function TellGoodBlocks({
         <div className="tell-assign" aria-live="polite">
           {chosen ? (
             <>
-              <BlockShape3D shape={chosen.shape} color={chosen.color} size={32} shadow={false} />
+              <StoneMark stone={chosen.shape} width={44} />
               <span>
                 <b>{chosen.shortName}</b>
                 <small>
@@ -202,10 +202,15 @@ export function TellGoodBlocks({
               </button>
             </>
           ) : (
-            <span>
-              <b>{unmatched?.title}</b>
-              <small>No match yet · create it or match a block</small>
-            </span>
+            <>
+              <StoneMark stone={unmatched?.stoneId ?? "make"} width={52} />
+              <span>
+                <b>{unmatched?.title}</b>
+                <small>
+                  {unmatched?.minutes} min · {unmatched ? previewWhen(unmatched.startedAt, unmatched.endedAt) : ""}
+                </small>
+              </span>
+            </>
           )}
         </div>
       ) : null}
@@ -233,11 +238,13 @@ export function TellGoodBlocks({
                 startedAt: unmatched.startedAt,
                 endedAt: unmatched.endedAt,
                 intention: unmatched.note,
+                category: unmatched.category,
+                stoneId: unmatched.stoneId,
               });
               clearDraft();
             }}
           >
-            + Create &quot;{unmatched.title}&quot;
+            Create &amp; Log
           </button>
           <button
             type="button"

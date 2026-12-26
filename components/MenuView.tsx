@@ -5,6 +5,7 @@ import { CATEGORIES } from "@/lib/catalog";
 import type { Activity, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ShapeCustomizer } from "./ShapeCustomizer";
+import { StoneFinishToggle } from "./StoneFinish";
 import { TickTickSettings } from "./TickTickSettings";
 
 export function MenuView({
@@ -54,6 +55,12 @@ export function MenuView({
       </div>
 
       <div className="menu-card">
+        <h2>Stone finish</h2>
+        <p>Polished mineral tablets, or Earth river stones.</p>
+        <StoneFinishToggle />
+      </div>
+
+      <div className="menu-card">
         <h2>Good Blocks</h2>
         <p>Toggle which of your good-for-me activities show on Home. Any number is fine.</p>
         <div className="menu-actions">
@@ -71,7 +78,7 @@ export function MenuView({
             <button key={activity.id} type="button" className="look-row" onClick={() => setEditing(activity)}>
               <BlockShape3D shape={activity.shape} color={activity.color} size={36} />
               <span className="grow">{activity.name}</span>
-              <span className="look-edit">Shape</span>
+              <span className="look-edit">Stone</span>
             </button>
           ))}
         </div>

@@ -10,6 +10,7 @@ import {
   type CoachContext,
   type CoachPick,
 } from "../coach";
+import { isStoneId, STONE_IDS } from "../stones";
 import { loadState } from "./data";
 import { sql } from "./db";
 import { listOpenTickTickTasks, ticktickStatus } from "./ticktick";
@@ -151,7 +152,7 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
   if (!apiKey()) return fallback;
   const summary = compactCoachSummary(context);
   const raw = await askModel(
-    "Classify the user line for Good Blocks. JSON only. If they want a suggestion: {\"kind\":\"suggest\",\"slug\":\"walk\",\"line\":\"...\"}. If they are logging a known block or a close synonym of one: {\"kind\":\"log\",\"slug\":\"workout\",\"minutes\":10,\"note\":\"mobility\",\"line\":\"...\"}. Map close activities onto an existing slug, for example mobility onto workout. If nothing fits: {\"kind\":\"unmatched\",\"title\":\"Mobility\",\"minutes\":10,\"note\":\"\",\"line\":\"...\"}. Use only listed slugs for known blocks. Keep line to 1-2 short sentences.",
+    `Classify the user line for Good Blocks. JSON only. If they want a suggestion: {"kind":"suggest","slug":"walk","line":"..."}. If they are logging a known block or a close synonym of one: {"kind":"log","slug":"workout","minutes":10,"note":"mobility","line":"..."}. Map close activities onto an existing slug, for example mobility onto workout. If nothing fits, craft a new stone block: {"kind":"unmatched","title":"Cold Plunge","minutes":20,"category":"body","stoneId":"swim","note":"","line":"..."}. category is body, people, craft, or wealth. stoneId must be one of: ${STONE_IDS.join(", ")}. Use only listed slugs for known blocks. Keep line to 1-2 short sentences.`,
     JSON.stringify({ text: text.slice(0, 240), aliases: context.aliases ?? [], ...summary }),
   );
   if (!raw) return fallback;
@@ -199,7 +200,24 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
     };
   }
   if (parsed?.kind === "unmatched" || (parsed?.kind === "log" && typeof parsed.slug !== "string")) {
-    if (fallback.kind === "log" || fallback.kind === "unmatched") return fallback;
+    if (fallback.kind === "log") return fallback;
+    if (fallback.kind === "unmatched") {
+      const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim().slice(0, 40) : fallback.title;
+      const minutes = typeof parsed.minutes === "number" && parsed.minutes >= 1 && parsed.minutes <= 180 ? Math.round(parsed.minutes) : fallback.minutes;
+      const category = parsed.category === "body" || parsed.category === "people" || parsed.category === "craft" || parsed.category === "wealth" ? parsed.category : fallback.category;
+      const stoneId = typeof parsed.stoneId === "string" && isStoneId(parsed.stoneId) ? parsed.stoneId : fallback.stoneId;
+      const endedAt = new Date(fallback.endedAt);
+      const startedAt = new Date(endedAt.getTime() - minutes * 60_000);
+      return {
+        ...fallback,
+        title,
+        minutes,
+        category,
+        stoneId,
+        startedAt: startedAt.toISOString(),
+        line: typeof parsed.line === "string" ? parsed.line.trim().slice(0, 160) : `${title} · ${minutes} min`,
+      };
+    }
   }
   return fallback;
 }

@@ -1,5 +1,6 @@
 import { defaultMinutesFor } from "./catalog";
 import { guessLogTitle, matchActivity, parseLogPhrase } from "./parse-log";
+import { craftStone } from "./stones";
 import { blockDurationMs, sameDay, startOfDay } from "./time";
 import type { Activity, Block, PhraseAlias } from "./types";
 
@@ -36,6 +37,8 @@ export type CoachAsk =
       startedAt: string;
       endedAt: string;
       line: string;
+      stoneId: string;
+      category: "body" | "people" | "craft" | "wealth";
     }
   | { kind: "none"; line: string };
 
@@ -231,6 +234,7 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
   }
 
   const title = guessLogTitle(phrase);
+  const craft = craftStone(`${title} ${phrase}`);
   return {
     kind: "unmatched",
     title,
@@ -239,6 +243,8 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
     startedAt: parsed.startedAt.toISOString(),
     endedAt: parsed.endedAt.toISOString(),
     line: `${title} · ${parsed.durationMinutes} min`,
+    stoneId: craft.id,
+    category: craft.category,
   };
 }
 

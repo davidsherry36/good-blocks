@@ -16,6 +16,7 @@ import type { Activity, AppState, Block, Timer } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ChevronIcon, GearIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
 import { CoachCard } from "./CoachCard";
+import { StoneFinishToggle } from "./StoneFinish";
 import { TellGoodBlocks } from "./TellGoodBlocks";
 import { TimeField } from "./TimeField";
 import { TodayStack } from "./TodayStack";
@@ -65,7 +66,7 @@ export function HomeView({
   onDiscard: () => void;
   onStartedAt: (startedAt: Date) => void;
   onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
-  onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string; category?: "body" | "people" | "craft" | "wealth"; stoneId?: string }) => void;
   onRememberPhrase: (phrase: string, activityId: string) => Promise<void> | void;
   onFocusTimer: () => void;
   onEditBlock: (block: Block) => void;
@@ -132,9 +133,12 @@ export function HomeView({
 
       <div className="sec">
         <div className="h"><em>Pinned</em>{pinned.length > 0 ? ` · ${pinned.length}` : ""}</div>
-        <button className="e" type="button" onClick={onEditPins}>
-          Good Blocks
-        </button>
+        <div className="sec-actions">
+          <StoneFinishToggle quiet />
+          <button className="e" type="button" onClick={onEditPins}>
+            Good Blocks
+          </button>
+        </div>
       </div>
 
       {pinned.length === 0 ? (

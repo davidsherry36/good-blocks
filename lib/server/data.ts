@@ -2,7 +2,8 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ACTIVITIES, DEFAULT_PIN_SLUGS } from "../catalog";
-import { isBlockShape, isMineralColor, resolveShape } from "../shapes";
+import { isMineralColor } from "../shapes";
+import { isStoneId, resolveStoneId } from "../stones";
 import { dayKey, startOfWeek } from "../time";
 import type { Activity, AppState, Block, CategoryId, PhraseAlias, Timer } from "../types";
 import type { AuthUser } from "./auth";
@@ -81,7 +82,7 @@ function mapActivity(row: ActivityRow): Activity {
     shortName: row.short_name,
     category: categoryOf(row.category),
     icon: row.icon,
-    shape: row.shape || "cube",
+    shape: resolveStoneId(row.shape, row.slug, row.name),
     color: row.color || "#9FDCD5",
     custom: Boolean(row.custom),
     archived: Boolean(row.archived),
@@ -97,7 +98,7 @@ function mapBlock(row: BlockRow): Block {
     slug: row.slug,
     category: categoryOf(row.category),
     icon: row.icon,
-    shape: row.shape || "cube",
+    shape: resolveStoneId(row.shape, row.slug, row.one_off_name || row.name),
     color: row.color || "#9FDCD5",
     startedAt: iso(row.started_at),
     endedAt: iso(row.ended_at),
@@ -121,7 +122,7 @@ function mapTimer(row: TimerRow): Timer {
     shortName: row.short_name,
     category: categoryOf(row.category),
     icon: row.icon,
-    shape: row.shape || "cube",
+    shape: resolveStoneId(row.shape, null, row.name),
     color: row.color || "#9FDCD5",
     startedAt: iso(row.started_at),
     accumulatedPauseMs: Number(row.accumulated_pause_ms) || 0,
@@ -488,7 +489,7 @@ async function oneOffActivityId(owner: string): Promise<string> {
   const id = randomUUID();
   await sql(
     `insert into activities (id, owner, user_id, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
-     values ($1, $2, $2, 'one-off', 'One-off block', 'One-off', 'craft', 'custom', 'cube', '#E4D2B0', true, true, 2000)`,
+     values ($1, $2, $2, 'one-off', 'One-off block', 'One-off', 'craft', 'custom', 'focus', '#E4D2B0', true, true, 2000)`,
     [id, owner],
   );
   return id;
@@ -681,6 +682,7 @@ export async function addActivity(
   owner: string,
   name: string,
   category: CategoryId,
+  stoneId?: string | null,
 ): Promise<{ result: "created" | "duplicate" | "full"; id: string | null }> {
   const count = await sql<{ n: number }>(
     "select count(*)::int as n from activities where owner = $1 and custom = true and archived = false",
@@ -694,10 +696,11 @@ export async function addActivity(
   if (dup[0]) return { result: "duplicate", id: dup[0].id };
   const shortName = name.length > 22 ? `${name.slice(0, 21).trim()}…` : name;
   const id = randomUUID();
+  const shape = resolveStoneId(stoneId, null, name);
   await sql(
     `insert into activities (id, owner, user_id, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
-     values ($1, $2, $2, null, $3, $4, $5, 'custom', 'cube', '#9FDCD5', true, false, 1000)`,
-    [id, owner, name, shortName, category],
+     values ($1, $2, $2, null, $3, $4, $5, 'custom', $6, '#9FDCD5', true, false, 1000)`,
+    [id, owner, name, shortName, category, shape],
   );
   return { result: "created", id };
 }
@@ -708,10 +711,10 @@ export async function updateActivityLook(
   shape: string,
   color: string,
 ): Promise<"updated" | "missing" | "invalid"> {
-  if (!isBlockShape(shape) || !isMineralColor(color)) return "invalid";
+  if (!isStoneId(shape) || !isMineralColor(color)) return "invalid";
   const updated = await sql(
     `update activities set shape = $3, color = $4 where owner = $1 and id = $2 and archived = false returning id`,
-    [owner, activityId, resolveShape(shape), color],
+    [owner, activityId, shape, color],
   );
   return updated.length > 0 ? "updated" : "missing";
 }

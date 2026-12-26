@@ -20,6 +20,7 @@ import { NotePrompt } from "./NotePrompt";
 import { TickTickSheet } from "./TickTickSheet";
 import { WalkPrompt } from "./WalkPrompt";
 import type { TickTickTask } from "@/lib/ticktick";
+import { StoneFinishProvider } from "./StoneFinish";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
 
 type Tab = "home" | "log" | "reports" | "menu" | "manifesto";
@@ -319,6 +320,7 @@ export function GoodBlocksApp() {
 
   return (
     <>
+      <StoneFinishProvider>
       <div className="page-dots" />
       <div className="phone">
         {tab === "home" ? (
@@ -435,7 +437,7 @@ export function GoodBlocksApp() {
               run(async () => {
                 const created = await api<{ id: string | null }>("/api/activities", {
                   method: "POST",
-                  body: JSON.stringify({ name: input.name, category: "body" }),
+                  body: JSON.stringify({ name: input.name, category: input.category ?? "body", stoneId: input.stoneId }),
                 });
                 if (!created.id) throw new Error("Could not add that Good Block.");
                 await api("/api/blocks", {
@@ -869,6 +871,7 @@ export function GoodBlocksApp() {
       ) : null}
 
       {toast && !walkPrompt && !notePrompt ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
+      </StoneFinishProvider>
     </>
   );
 }
