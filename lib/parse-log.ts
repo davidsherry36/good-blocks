@@ -1,5 +1,5 @@
 import { defaultMinutesFor } from "./catalog";
-import { addDays, startOfDay } from "./time";
+import { addDays, startOfDay, zonedLocalTime } from "./time";
 import type { Activity } from "./types";
 
 export type ParsedLog = {
@@ -183,6 +183,14 @@ export function extractTimeRef(text: string, now: Date): TimeRef {
     if (parsed) return { dayOffset, hour: parsed.hour, minute: parsed.minute, justNow: false };
   }
 
+  const compact = n.match(/\b(?:today\s+)?(?:at|around|about)\s*(\d{3,4})\b/);
+  if (compact) {
+    const raw = compact[1]!;
+    const hour = raw.length === 3 ? Number(raw.slice(0, 1)) : Number(raw.slice(0, 2));
+    const minute = Number(raw.slice(-2));
+    if (minute <= 59 && hour <= 23) return { dayOffset, hour, minute, justNow: false };
+  }
+
   if (/\bthis morning\b|\byesterday morning\b|\bmorning\b/.test(n)) {
     return { dayOffset, hour: 8, minute: 0, justNow: false };
   }
@@ -242,7 +250,20 @@ function atLocal(day: Date, hour: number, minute: number): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0);
 }
 
-export function parseLogPhrase(text: string, activities: Activity[], now = new Date()): ParsedLog {
+export function guessLogTitle(text: string): string {
+  const cleaned = text
+    .replace(/\b\d{1,3}\s*(?:minutes?|mins?|m)\b/gi, " ")
+    .replace(/\b(?:today|yesterday)\b/gi, " ")
+    .replace(/\b(?:at|around|about)\s*\d{1,2}(?::?\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?\b/gi, " ")
+    .replace(/\b(?:just|of|for|a|an|the)\b/gi, " ")
+    .replace(/[.,]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "One-off block";
+  return cleaned.replace(/\b\w/g, (letter) => letter.toUpperCase()).slice(0, 60);
+}
+
+export function parseLogPhrase(text: string, activities: Activity[], now = new Date(), timeZone?: string): ParsedLog {
   const phrase = text.trim();
   const activity = matchActivity(activities, phrase);
   const duration = extractDurationMinutes(phrase) ?? defaultMinutesFor(activity?.slug);
@@ -254,6 +275,13 @@ export function parseLogPhrase(text: string, activities: Activity[], now = new D
   if (timeRef.justNow || timeRef.hour == null) {
     endedAt = now;
     startedAt = new Date(now.getTime() - duration * 60_000);
+  } else if (timeZone) {
+    startedAt = zonedLocalTime(timeZone, now, timeRef.dayOffset, timeRef.hour, timeRef.minute ?? 0);
+    endedAt = new Date(startedAt.getTime() + duration * 60_000);
+    if (endedAt.getTime() > now.getTime() + 5 * 60_000) {
+      endedAt = now;
+      startedAt = new Date(endedAt.getTime() - duration * 60_000);
+    }
   } else {
     startedAt = atLocal(day, timeRef.hour, timeRef.minute ?? 0);
     if (timeRef.dayOffset === 0 && startedAt.getTime() > now.getTime() + 5 * 60_000) {

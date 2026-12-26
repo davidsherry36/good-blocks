@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CATEGORY_BY_ID, defaultMinutesFor } from "@/lib/catalog";
 import {
   formatBannerDate,
@@ -39,8 +39,14 @@ export function HomeView({
   onDiscard,
   onStartedAt,
   onQuickSave,
+  onAddAndLog,
   onFocusTimer,
   onEditBlock,
+  intentions,
+  onActivateIntention,
+  onRemoveIntention,
+  onReorderIntentions,
+  onDropIntention,
 }: {
   state: AppState;
   now: number;
@@ -59,10 +65,17 @@ export function HomeView({
   onStop: () => void;
   onDiscard: () => void;
   onStartedAt: (startedAt: Date) => void;
-  onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
+  onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string }) => void;
   onFocusTimer: () => void;
   onEditBlock: (block: Block) => void;
+  intentions: string[];
+  onActivateIntention: (activity: Activity) => void;
+  onRemoveIntention: (activityId: string) => void;
+  onReorderIntentions: (activityIds: string[]) => void;
+  onDropIntention: (activityId: string) => void;
 }) {
+  const [planning, setPlanning] = useState(false);
   const today = new Date(now);
   const todayBlocks = state.blocks.filter((block) => sameDay(new Date(block.startedAt), today));
   const todayMs = todayBlocks.reduce((sum, block) => sum + blockDurationMs(block), 0);
@@ -116,9 +129,40 @@ export function HomeView({
         busy={busy}
         onStart={onStartSuggested}
         onLog={onQuickSave}
+        onAddAndLog={onAddAndLog}
       />
 
-      <TodayStack blocks={todayBlocks} activities={state.activities} timer={state.timer} now={now} onOpen={onEditBlock} />
+      <TodayStack
+        blocks={todayBlocks}
+        activities={state.activities}
+        intentions={intentions}
+        timer={state.timer}
+        now={now}
+        onOpen={onEditBlock}
+        onActivate={onActivateIntention}
+        onRemoveIntention={onRemoveIntention}
+        onReorderIntentions={onReorderIntentions}
+        onDropActivity={onDropIntention}
+        onPlan={() => setPlanning((value) => !value)}
+      />
+      {planning ? (
+        <div className="plan-picker">
+          {state.activities
+            .filter((activity) => !activity.archived && activity.slug !== "one-off" && activity.slug !== "ticktick-task")
+            .map((activity) => (
+              <button
+                key={activity.id}
+                type="button"
+                onClick={() => {
+                  onDropIntention(activity.id);
+                  setPlanning(false);
+                }}
+              >
+                {activity.shortName}
+              </button>
+            ))}
+        </div>
+      ) : null}
 
       {state.timer ? (
         <LiveCard
@@ -174,6 +218,30 @@ export function HomeView({
               <div
                 className={`tile${running ? " running" : ""}${paused ? " paused" : ""}`}
                 key={activity.id}
+                draggable={!running}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("text/activity-id", activity.id);
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                onPointerDown={(event) => {
+                  if (running || event.button !== 0) return;
+                  const startX = event.clientX;
+                  const startY = event.clientY;
+                  const tile = event.currentTarget;
+                  const move = (next: PointerEvent) => {
+                    if (Math.hypot(next.clientX - startX, next.clientY - startY) < 12) return;
+                    tile.setPointerCapture?.(next.pointerId);
+                  };
+                  const up = (next: PointerEvent) => {
+                    window.removeEventListener("pointermove", move);
+                    window.removeEventListener("pointerup", up);
+                    if (Math.hypot(next.clientX - startX, next.clientY - startY) < 12) return;
+                    const target = document.elementFromPoint(next.clientX, next.clientY);
+                    if (target?.closest(".today-stack")) onDropIntention(activity.id);
+                  };
+                  window.addEventListener("pointermove", move);
+                  window.addEventListener("pointerup", up);
+                }}
                 style={{
                   ["--tile" as string]: color.color,
                   ["--tile-tint" as string]: color.tint,
@@ -197,6 +265,18 @@ export function HomeView({
                     {paused ? <PauseIcon size={11} color="#1c1917" /> : <i />}
                   </span>
                 ) : (
+                  <>
+                  <button
+                    className="tile-plan"
+                    type="button"
+                    aria-label={`Plan ${activity.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onDropIntention(activity.id);
+                    }}
+                  >
+                    Plan
+                  </button>
                   <button
                     className="tile-log"
                     type="button"
@@ -208,6 +288,7 @@ export function HomeView({
                   >
                     +
                   </button>
+                  </>
                 )}
               </div>
             );

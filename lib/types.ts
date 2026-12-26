@@ -34,6 +34,7 @@ export type Block = {
   ticktickProjectId: string | null;
   ticktickTitle: string | null;
   ticktickCompleted: boolean;
+  oneOffName: string | null;
 };
 
 export type Timer = {
@@ -64,6 +65,8 @@ export type AppState = {
   hasDemo: boolean;
   weekStart: string;
   weekReflection: string;
+  intentions: { activityId: string; position: number }[];
+  intentionDay: string;
 };
 
 export type AuthStatus = {

@@ -11,7 +11,8 @@ export async function POST(request: Request) {
     if (body instanceof Response) return body;
     const text = asString(body.text ?? "", 240);
     if (!text) return json({ error: "Say or type a block, or ask what fits." }, 400);
-    return json(await answerCoachAsk(ownerKey(viewer), viewer, text));
+    const timeZone = asString(body.timeZone ?? "", 80) ?? undefined;
+    return json(await answerCoachAsk(ownerKey(viewer), viewer, text, timeZone || undefined));
   } catch (error) {
     return fail(error, "Could not read that just now.");
   }

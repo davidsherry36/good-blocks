@@ -5,6 +5,7 @@ import { api, downloadExport } from "@/lib/client";
 import { timerElapsedMs } from "@/lib/time";
 import type { Activity, AppState, AuthStatus, Block, CategoryId, TargetMinutes } from "@/lib/types";
 import { defaultMinutesFor, isWalkActivity, targetFromMinutes } from "@/lib/catalog";
+import { dayKey } from "@/lib/time";
 import { AddSheet } from "./AddSheet";
 import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
@@ -88,6 +89,8 @@ export function GoodBlocksApp() {
   const [editing, setEditing] = useState<Block | null>(null);
   const now = useSyncExternalStore(subscribeClock, getClockSnapshot, getServerClockSnapshot);
   const [intention, setIntention] = useState("");
+  const [intentions, setIntentions] = useState<string[]>([]);
+  const intentionDay = useRef("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; kind: "ok" | "err" } | null>(null);
@@ -106,6 +109,10 @@ export function GoodBlocksApp() {
       });
       setLoadError(null);
       if (!intentionDirty.current) setIntention(next.timer?.intention ?? "");
+      const day = dayKey(new Date());
+      intentionDay.current = day;
+      const planned = await api<{ intentions: { activityId: string }[] }>(`/api/intentions?day=${day}`);
+      setIntentions(planned.intentions.map((item) => item.activityId));
       return next;
     } catch (error) {
       const status = (error as Error & { status?: number }).status;
@@ -147,6 +154,9 @@ export function GoodBlocksApp() {
         setState(next);
         setLoadError(null);
         if (!intentionDirty.current) setIntention(next.timer?.intention ?? "");
+        const day = dayKey(new Date());
+        const planned = await api<{ intentions: { activityId: string }[] }>(`/api/intentions?day=${day}`);
+        if (!cancelled) setIntentions(planned.intentions.map((item) => item.activityId));
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -239,6 +249,12 @@ export function GoodBlocksApp() {
         activityName: saved.activityName,
         ticktickTitle: current.ticktickTitle,
       });
+      const next = intentions.filter((id) => id !== current.activityId);
+      setIntentions(next);
+      void api("/api/intentions", {
+        method: "PUT",
+        body: JSON.stringify({ day: dayKey(new Date()), activityIds: next }),
+      }).catch(() => undefined);
     }, "Block saved");
   }
 
@@ -361,15 +377,75 @@ export function GoodBlocksApp() {
                 }).then(() => undefined),
               )
             }
+            intentions={intentions}
+            onActivateIntention={(activity) =>
+              startActivity(
+                activity.id,
+                targetFromMinutes(defaultMinutesFor(activity.slug)) ?? defaultMinutesFor(activity.slug),
+                "",
+                activity.shortName,
+              )
+            }
+            onRemoveIntention={(activityId) => {
+              const next = intentions.filter((id) => id !== activityId);
+              setIntentions(next);
+              void api("/api/intentions", {
+                method: "PUT",
+                body: JSON.stringify({ day: dayKey(new Date()), activityIds: next }),
+              }).catch(() => undefined);
+            }}
+            onReorderIntentions={(activityIds) => {
+              setIntentions(activityIds);
+              void api("/api/intentions", {
+                method: "PUT",
+                body: JSON.stringify({ day: dayKey(new Date()), activityIds }),
+              }).catch(() => undefined);
+            }}
+            onDropIntention={(activityId) => {
+              if (intentions.includes(activityId)) return;
+              const next = [...intentions, activityId];
+              setIntentions(next);
+              void api("/api/intentions", {
+                method: "PUT",
+                body: JSON.stringify({ day: dayKey(new Date()), activityIds: next }),
+              }).catch(() => undefined);
+            }}
             onQuickSave={(input) =>
               run(async () => {
                 const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
                   method: "POST",
                   body: JSON.stringify(input),
                 });
+                if (input.activityId) {
+                  const next = intentions.filter((id) => id !== input.activityId);
+                  setIntentions(next);
+                  await api("/api/intentions", {
+                    method: "PUT",
+                    body: JSON.stringify({ day: dayKey(new Date()), activityIds: next }),
+                  });
+                }
                 setTab("log");
                 maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
               }, "Block logged")
+            }
+            onAddAndLog={(input) =>
+              run(async () => {
+                const created = await api<{ id: string | null }>("/api/activities", {
+                  method: "POST",
+                  body: JSON.stringify({ name: input.name, category: "body" }),
+                });
+                if (!created.id) throw new Error("Could not add that Good Block.");
+                await api("/api/blocks", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    activityId: created.id,
+                    startedAt: input.startedAt,
+                    endedAt: input.endedAt,
+                    intention: input.intention,
+                  }),
+                });
+                setTab("home");
+              }, "Good Block added")
             }
             onFocusTimer={() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
             onEditBlock={setEditing}

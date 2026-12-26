@@ -1,5 +1,5 @@
 import { defaultMinutesFor } from "./catalog";
-import { matchActivity, parseLogPhrase } from "./parse-log";
+import { extractDurationMinutes, extractTimeRef, guessLogTitle, matchActivity, parseLogPhrase } from "./parse-log";
 import { blockDurationMs, sameDay, startOfDay } from "./time";
 import type { Activity, Block } from "./types";
 
@@ -26,6 +26,15 @@ export type CoachAsk =
       endedAt: string;
       line: string;
     }
+  | {
+      kind: "unmatched";
+      title: string;
+      minutes: number;
+      note: string;
+      startedAt: string;
+      endedAt: string;
+      line: string;
+    }
   | { kind: "none"; line: string };
 
 export type CoachContext = {
@@ -34,6 +43,7 @@ export type CoachContext = {
   pins: string[];
   blocks: Block[];
   ticktickTitles: string[];
+  timeZone?: string;
 };
 
 const LOW_ENERGY = new Set(["walk", "unplug", "read", "smoothie", "sauna", "healthy", "with-baby"]);
@@ -174,7 +184,8 @@ function noteFromLog(text: string, activity: Activity): string {
   cleaned = cleaned
     .replace(/\b(practiced|practising|practicing|played)\s+guitar\b/gi, " ")
     .replace(/\b\d{1,3}\s*(?:minutes?|mins?|m)\b/gi, " ")
-    .replace(/\b(for|about|around)\b/gi, " ")
+    .replace(/\b(for|about|around|today|yesterday|of)\b/gi, " ")
+    .replace(/\b(?:at|around|about)\s*\d{1,4}(?::\d{2})?\b/gi, " ")
     .replace(/[.,]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -194,7 +205,7 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
     return { kind: "suggest", pick };
   }
 
-  const parsed = parseLogPhrase(phrase, context.activities, context.now);
+  const parsed = parseLogPhrase(phrase, context.activities, context.now, context.timeZone);
   if (parsed.matched && parsed.activityId && parsed.activityName) {
     const matched = context.activities.find((activity) => activity.id === parsed.activityId);
     const note = matched ? noteFromLog(phrase, matched) : "";
@@ -207,6 +218,21 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
       startedAt: parsed.startedAt.toISOString(),
       endedAt: parsed.endedAt.toISOString(),
       line: `${parsed.activityName} · ${parsed.durationMinutes} min`,
+    };
+  }
+
+  const duration = extractDurationMinutes(phrase);
+  const timeRef = extractTimeRef(phrase, context.now);
+  if (duration != null || !timeRef.justNow || looksLikeLog(phrase)) {
+    const title = guessLogTitle(phrase);
+    return {
+      kind: "unmatched",
+      title,
+      minutes: parsed.durationMinutes,
+      note: "",
+      startedAt: parsed.startedAt.toISOString(),
+      endedAt: parsed.endedAt.toISOString(),
+      line: `${title} · ${parsed.durationMinutes} min`,
     };
   }
 

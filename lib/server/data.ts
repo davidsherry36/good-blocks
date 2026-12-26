@@ -44,6 +44,7 @@ type BlockRow = {
   ticktick_project_id: string | null;
   ticktick_title: string | null;
   ticktick_completed: boolean | null;
+  one_off_name: string | null;
 };
 
 type TimerRow = {
@@ -91,8 +92,8 @@ function mapBlock(row: BlockRow): Block {
   return {
     id: row.id,
     activityId: row.activity_id,
-    activityName: row.name,
-    shortName: row.short_name,
+    activityName: row.one_off_name?.trim() || row.name,
+    shortName: row.one_off_name?.trim() || row.short_name,
     slug: row.slug,
     category: categoryOf(row.category),
     icon: row.icon,
@@ -109,6 +110,7 @@ function mapBlock(row: BlockRow): Block {
     ticktickProjectId: row.ticktick_project_id ?? null,
     ticktickTitle: row.ticktick_title ?? null,
     ticktickCompleted: Boolean(row.ticktick_completed),
+    oneOffName: row.one_off_name ?? null,
   };
 }
 
@@ -220,7 +222,7 @@ export async function loadState(owner: string, user: AuthUser, initial: string):
   const blocks = await sql<BlockRow>(
     `select b.id, b.activity_id, a.name, a.short_name, a.slug, a.category, a.icon, a.shape, a.color,
             b.started_at, b.ended_at, b.pause_ms, b.intention, b.target_minutes, b.source, b.steps,
-            b.ticktick_task_id, b.ticktick_project_id, b.ticktick_title, b.ticktick_completed
+            b.ticktick_task_id, b.ticktick_project_id, b.ticktick_title, b.ticktick_completed, b.one_off_name
      from blocks b
      join activities a on a.id = b.activity_id
      where b.owner = $1
@@ -253,7 +255,36 @@ export async function loadState(owner: string, user: AuthUser, initial: string):
     hasDemo: mappedBlocks.some((block) => block.source === "demo"),
     weekStart,
     weekReflection: reflections[0]?.note ?? "",
+    intentions: await listIntentions(owner, dayKey(new Date())),
+    intentionDay: dayKey(new Date()),
   };
+}
+
+export async function listIntentions(owner: string, day: string): Promise<{ activityId: string; position: number }[]> {
+  const rows = await sql<{ activity_id: string; position: number }>(
+    "select activity_id, position from day_intentions where owner = $1 and day_key = $2 order by position, activity_id",
+    [owner, day],
+  );
+  return rows.map((row) => ({ activityId: row.activity_id, position: Number(row.position) || 0 }));
+}
+
+export async function saveIntentions(owner: string, day: string, activityIds: string[]): Promise<void> {
+  const unique = [...new Set(activityIds)].slice(0, 24);
+  await withTransaction(async (query) => {
+    await query("delete from day_intentions where owner = $1 and day_key = $2", [owner, day]);
+    for (const [position, activityId] of unique.entries()) {
+      const owned = await query("select id from activities where owner = $1 and id = $2 and archived = false", [owner, activityId]);
+      if (!owned[0]) continue;
+      await query(
+        "insert into day_intentions (owner, day_key, activity_id, position) values ($1, $2, $3, $4)",
+        [owner, day, activityId, position],
+      );
+    }
+  });
+}
+
+export async function clearIntention(owner: string, day: string, activityId: string): Promise<void> {
+  await sql("delete from day_intentions where owner = $1 and day_key = $2 and activity_id = $3", [owner, day, activityId]);
 }
 
 export async function saveWeekReflection(owner: string, weekStart: string, note: string): Promise<void> {
@@ -416,21 +447,34 @@ export async function stopTimer(
   });
 }
 
+async function oneOffActivityId(owner: string): Promise<string> {
+  const existing = await sql<{ id: string }>("select id from activities where owner = $1 and slug = 'one-off'", [owner]);
+  if (existing[0]) return existing[0].id;
+  const id = randomUUID();
+  await sql(
+    `insert into activities (id, owner, user_id, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
+     values ($1, $2, $2, 'one-off', 'One-off block', 'One-off', 'craft', 'custom', 'cube', '#E4D2B0', true, true, 2000)`,
+    [id, owner],
+  );
+  return id;
+}
+
 export async function createManualBlock(
   owner: string,
-  input: { activityId: string; startedAt: Date; endedAt: Date; intention: string },
+  input: { activityId: string; startedAt: Date; endedAt: Date; intention: string; oneOffName?: string | null },
 ): Promise<{ result: "created" | "missing" | "full"; id: string | null; slug: string | null; activityName: string | null }> {
-  const activity = await ownedActivity(sql, owner, input.activityId);
+  const activityId = input.oneOffName ? await oneOffActivityId(owner) : input.activityId;
+  const activity = await ownedActivity(sql, owner, activityId, Boolean(input.oneOffName));
   if (!activity) return { result: "missing", id: null, slug: null, activityName: null };
   const count = await sql<{ n: number }>("select count(*)::int as n from blocks where owner = $1", [owner]);
   if ((count[0]?.n ?? 0) >= 5000) return { result: "full", id: null, slug: null, activityName: null };
   const id = randomUUID();
   await sql(
-    `insert into blocks (id, owner, user_id, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source)
-     values ($1, $2, $2, $3, $4, $5, 0, $6, null, 'manual')`,
-    [id, owner, input.activityId, input.startedAt.toISOString(), input.endedAt.toISOString(), input.intention],
+    `insert into blocks (id, owner, user_id, activity_id, started_at, ended_at, pause_ms, intention, target_minutes, source, one_off_name)
+     values ($1, $2, $2, $3, $4, $5, 0, $6, null, 'manual', $7)`,
+    [id, owner, activityId, input.startedAt.toISOString(), input.endedAt.toISOString(), input.intention, input.oneOffName ?? null],
   );
-  return { result: "created", id, slug: activity.slug, activityName: activity.name };
+  return { result: "created", id, slug: activity.slug, activityName: input.oneOffName || activity.name };
 }
 
 export async function updateBlock(
@@ -602,24 +646,25 @@ export async function addActivity(
   owner: string,
   name: string,
   category: CategoryId,
-): Promise<"created" | "duplicate" | "full"> {
+): Promise<{ result: "created" | "duplicate" | "full"; id: string | null }> {
   const count = await sql<{ n: number }>(
     "select count(*)::int as n from activities where owner = $1 and custom = true and archived = false",
     [owner],
   );
-  if ((count[0]?.n ?? 0) >= 30) return "full";
-  const dup = await sql(
+  if ((count[0]?.n ?? 0) >= 30) return { result: "full", id: null };
+  const dup = await sql<{ id: string }>(
     "select id from activities where owner = $1 and archived = false and lower(name) = lower($2)",
     [owner, name],
   );
-  if (dup.length > 0) return "duplicate";
+  if (dup[0]) return { result: "duplicate", id: dup[0].id };
   const shortName = name.length > 22 ? `${name.slice(0, 21).trim()}…` : name;
+  const id = randomUUID();
   await sql(
     `insert into activities (id, owner, user_id, slug, name, short_name, category, icon, shape, color, custom, archived, sort_order)
      values ($1, $2, $2, null, $3, $4, $5, 'custom', 'cube', '#9FDCD5', true, false, 1000)`,
-    [randomUUID(), owner, name, shortName, category],
+    [id, owner, name, shortName, category],
   );
-  return "created";
+  return { result: "created", id };
 }
 
 export async function updateActivityLook(

@@ -29,14 +29,23 @@ export async function POST(request: Request) {
     if (viewer instanceof Response) return viewer;
     const body = await readJson(request);
     if (body instanceof Response) return body;
-    const activityId = asId(body.activityId);
+    const oneOffName = body.oneOffName == null ? null : asString(body.oneOffName, 60);
+    const activityId = oneOffName ? "one-off" : asId(body.activityId);
     const startedAt = asIso(body.startedAt);
     const endedAt = asIso(body.endedAt);
     const intention = asString(body.intention ?? "", 280);
-    if (!activityId || !startedAt || !endedAt || intention === null) return json({ error: "Check the block details." }, 400);
+    if (!activityId || !startedAt || !endedAt || intention === null || (body.oneOffName != null && !oneOffName)) {
+      return json({ error: "Check the block details." }, 400);
+    }
     const spanError = validSpan(startedAt, endedAt);
     if (spanError) return json({ error: spanError }, 400);
-    const created = await createManualBlock(ownerKey(viewer), { activityId, startedAt, endedAt, intention });
+    const created = await createManualBlock(ownerKey(viewer), {
+      activityId: oneOffName ? "" : activityId,
+      startedAt,
+      endedAt,
+      intention,
+      oneOffName,
+    });
     if (created.result === "missing") return json({ error: "That activity is not available." }, 404);
     if (created.result === "full") return json({ error: "This log is full." }, 400);
     return json({ ok: true, id: created.id, slug: created.slug, activityName: created.activityName });

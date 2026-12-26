@@ -26,15 +26,23 @@ type Piece = {
 export function DaySculpture({
   blocks,
   activities,
+  intentions = [],
   timer,
   now,
   onOpen,
+  onActivate,
+  onRemoveIntention,
+  onReorderIntentions,
 }: {
   blocks: Block[];
   activities: Activity[];
+  intentions?: Activity[];
   timer?: Timer | null;
   now?: number;
   onOpen?: (block: Block) => void;
+  onActivate?: (activity: Activity) => void;
+  onRemoveIntention?: (activityId: string) => void;
+  onReorderIntentions?: (activityIds: string[]) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const pieces = useMemo(() => {
@@ -88,7 +96,7 @@ export function DaySculpture({
     <div className="day-sculpture">
       <div className="day-tray">
         <div className="day-tray-well">
-          {pieces.length === 0 ? (
+          {pieces.length === 0 && intentions.length === 0 ? (
             <div className="day-tray-empty">
               {Array.from({ length: 4 }, (_, index) => (
                 <i key={index} className="day-tray-slot" />
@@ -96,6 +104,45 @@ export function DaySculpture({
             </div>
           ) : (
             <div className="day-tray-grid">
+              {intentions.map((activity, index) => (
+                <div
+                  key={`plan-${activity.id}`}
+                  className="day-sculpture-piece planned"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("text/intention-id", activity.id);
+                    event.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const moving = event.dataTransfer.getData("text/intention-id");
+                    if (!moving || !onReorderIntentions) return;
+                    const ids = intentions.map((item) => item.id).filter((id) => id !== moving);
+                    const at = ids.indexOf(activity.id);
+                    ids.splice(at < 0 ? ids.length : at, 0, moving);
+                    onReorderIntentions(ids);
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="planned-hit"
+                    aria-label={`Start planned ${activity.name}`}
+                    onClick={() => onActivate?.(activity)}
+                  >
+                    <BlockShape3D shape={activity.shape} color={activity.color} size={index === 0 ? 72 : 72} shadow={false} />
+                  </button>
+                  <button
+                    type="button"
+                    className="planned-remove"
+                    aria-label={`Remove ${activity.name} from today`}
+                    onClick={() => onRemoveIntention?.(activity.id)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
               {pieces.map((piece, index) => (
                 <button
                   key={piece.id}
@@ -139,6 +186,8 @@ export function DaySculpture({
         </div>
       ) : pieces.length > 0 ? (
         <p className="day-sculpture-hint">Tap a piece to read it.</p>
+      ) : intentions.length > 0 ? (
+        <p className="day-sculpture-hint">Outlined pieces are plans. Tap one to start it.</p>
       ) : (
         <p className="day-sculpture-hint">The tray is waiting for the first block.</p>
       )}

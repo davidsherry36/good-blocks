@@ -32,7 +32,7 @@ async function ticktickTitles(owner: string): Promise<string[]> {
   }
 }
 
-export async function coachContext(owner: string, user: AuthUser): Promise<CoachContext> {
+export async function coachContext(owner: string, user: AuthUser, timeZone?: string): Promise<CoachContext> {
   const state = await loadState(owner, user, user.name.trim()[0]?.toUpperCase() || "D");
   return {
     now: new Date(),
@@ -40,6 +40,7 @@ export async function coachContext(owner: string, user: AuthUser): Promise<Coach
     pins: state.pins,
     blocks: state.blocks,
     ticktickTitles: await ticktickTitles(owner),
+    timeZone,
   };
 }
 
@@ -143,13 +144,13 @@ export async function nextCoachPick(owner: string, user: AuthUser, swap = 0): Pr
   return pick;
 }
 
-export async function answerCoachAsk(owner: string, user: AuthUser, text: string): Promise<CoachAsk> {
-  const context = await coachContext(owner, user);
+export async function answerCoachAsk(owner: string, user: AuthUser, text: string, timeZone?: string): Promise<CoachAsk> {
+  const context = await coachContext(owner, user, timeZone);
   const fallback = heuristicAsk(text, context);
   if (!apiKey()) return fallback;
   const summary = compactCoachSummary(context);
   const raw = await askModel(
-    "Classify the user line for Good Blocks. JSON only. If they want a suggestion: {\"kind\":\"suggest\",\"slug\":\"walk\",\"line\":\"...\"}. If they are logging: {\"kind\":\"log\",\"slug\":\"guitar\",\"minutes\":20,\"note\":\"fingerpicking\",\"line\":\"...\"}. Use only listed slugs. Keep line to 1-2 short sentences.",
+    "Classify the user line for Good Blocks. JSON only. If they want a suggestion: {\"kind\":\"suggest\",\"slug\":\"walk\",\"line\":\"...\"}. If they are logging a known block: {\"kind\":\"log\",\"slug\":\"guitar\",\"minutes\":20,\"note\":\"fingerpicking\",\"line\":\"...\"}. If the activity is not in the catalog: {\"kind\":\"unmatched\",\"title\":\"Mobility\",\"minutes\":10,\"note\":\"\",\"line\":\"...\"}. Use only listed slugs for known blocks. Keep line to 1-2 short sentences.",
     JSON.stringify({ text: text.slice(0, 240), ...summary }),
   );
   if (!raw) return fallback;
@@ -166,19 +167,26 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
     const activity = context.activities.find((item) => item.slug === slug && !item.archived);
     if (!activity) return fallback;
     const minutes = typeof parsed.minutes === "number" && parsed.minutes >= 1 && parsed.minutes <= 180 ? Math.round(parsed.minutes) : 30;
-    const endedAt = context.now;
-    const startedAt = new Date(endedAt.getTime() - minutes * 60_000);
+    const local = fallback.kind === "log" || fallback.kind === "unmatched" ? fallback : null;
+    const endedAt = local ? new Date(local.endedAt) : context.now;
+    const startedAt = local ? new Date(local.startedAt) : new Date(endedAt.getTime() - minutes * 60_000);
     const note = typeof parsed.note === "string" ? parsed.note.trim().slice(0, 140) : "";
     return {
       kind: "log",
       activityId: activity.id,
       activityName: activity.name,
-      minutes,
+      minutes: local?.minutes ?? minutes,
       note,
       startedAt: startedAt.toISOString(),
       endedAt: endedAt.toISOString(),
       line: typeof parsed.line === "string" ? parsed.line.trim().slice(0, 160) : `${activity.name} · ${minutes} min`,
     };
+  }
+  if (parsed?.kind === "unmatched" || (parsed?.kind === "log" && typeof parsed.slug !== "string")) {
+    if (fallback.kind === "unmatched") {
+      const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim().slice(0, 60) : fallback.title;
+      return { ...fallback, title, line: `${title} · ${fallback.minutes} min` };
+    }
   }
   return fallback;
 }

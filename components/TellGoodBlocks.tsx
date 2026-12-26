@@ -12,18 +12,22 @@ export function TellGoodBlocks({
   busy,
   onStart,
   onLog,
+  onAddAndLog,
 }: {
   activities: Activity[];
   busy: boolean;
   onStart: (activity: Activity, minutes: number) => void;
-  onLog: (input: { activityId: string; startedAt: string; endedAt: string; intention: string }) => void;
+  onLog: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
+  onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string }) => void;
 }) {
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [answer, setAnswer] = useState<CoachAsk | null>(null);
   const [working, setWorking] = useState(false);
+  const [switchId, setSwitchId] = useState("");
   const session = useRef<DictationHandle | null>(null);
+  const visible = activities.filter((activity) => !activity.archived && activity.slug !== "one-off");
 
   useEffect(() => {
     return () => session.current?.stop();
@@ -34,10 +38,14 @@ export function TellGoodBlocks({
     if (!phrase || working) return;
     setWorking(true);
     setHint(null);
+    setSwitchId("");
     try {
       const result = await api<CoachAsk>("/api/coach/ask", {
         method: "POST",
-        body: JSON.stringify({ text: phrase }),
+        body: JSON.stringify({
+          text: phrase,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
       });
       setAnswer(result);
     } catch (error) {
@@ -75,6 +83,7 @@ export function TellGoodBlocks({
   }
 
   const suggested = answer?.kind === "suggest" ? activities.find((item) => item.id === answer.pick.activityId) ?? null : null;
+  const logTarget = answer?.kind === "log" || answer?.kind === "unmatched" ? answer : null;
 
   return (
     <section className="tell-card" aria-label="Tell Good Blocks">
@@ -114,25 +123,77 @@ export function TellGoodBlocks({
           </button>
         </div>
       ) : null}
-      {answer?.kind === "log" ? (
+      {logTarget ? (
         <div className="tell-answer">
-          <p>{answer.line}</p>
-          {answer.note ? <em>{answer.note}</em> : null}
-          <button
-            className="coach-start"
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              onLog({
-                activityId: answer.activityId,
-                startedAt: answer.startedAt,
-                endedAt: answer.endedAt,
-                intention: answer.note,
-              })
-            }
-          >
-            Log it
-          </button>
+          <p>{logTarget.line}</p>
+          {logTarget.note ? <em>{logTarget.note}</em> : null}
+          <label className="tell-switch">
+            <span>Use a Good Block</span>
+            <select
+              aria-label="Switch to an existing Good Block"
+              value={switchId || (answer?.kind === "log" ? answer.activityId : "")}
+              onChange={(event) => setSwitchId(event.target.value)}
+            >
+              <option value="">{answer?.kind === "unmatched" ? "Choose a block" : "Keep this match"}</option>
+              {visible.map((activity) => (
+                <option key={activity.id} value={activity.id}>
+                  {activity.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {switchId || answer?.kind === "log" ? (
+            <button
+              className="coach-start"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                onLog({
+                  activityId: switchId || (answer?.kind === "log" ? answer.activityId : ""),
+                  startedAt: logTarget.startedAt,
+                  endedAt: logTarget.endedAt,
+                  intention: logTarget.note,
+                })
+              }
+            >
+              Log it
+            </button>
+          ) : null}
+          {answer?.kind === "unmatched" ? (
+            <>
+              <button
+                className="coach-start"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  onAddAndLog({
+                    name: answer.title,
+                    startedAt: answer.startedAt,
+                    endedAt: answer.endedAt,
+                    intention: answer.note,
+                  })
+                }
+              >
+                Add as new Good Block & log
+              </button>
+              <button
+                className="coach-swap"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  onLog({
+                    activityId: "",
+                    startedAt: answer.startedAt,
+                    endedAt: answer.endedAt,
+                    intention: answer.note,
+                    oneOffName: answer.title,
+                  })
+                }
+              >
+                Log as one-off block
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
       {answer?.kind === "none" ? <p className="hint">{answer.line}</p> : null}

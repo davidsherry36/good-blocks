@@ -16,9 +16,9 @@ export async function POST(request: Request) {
     const category = typeof body.category === "string" && CATEGORIES.has(body.category) ? (body.category as CategoryId) : null;
     if (!name || !category) return json({ error: "Add a name and a category." }, 400);
     const result = await addActivity(ownerKey(viewer), name, category);
-    if (result === "duplicate") return json({ error: "That activity is already on the list." }, 409);
-    if (result === "full") return json({ error: "You can add up to 30 activities of your own." }, 400);
-    return json({ ok: true });
+    if (result.result === "duplicate") return json({ error: "That activity is already on the list.", id: result.id }, 409);
+    if (result.result === "full") return json({ error: "You can add up to 30 activities of your own." }, 400);
+    return json({ ok: true, id: result.id });
   } catch (error) {
     return fail(error, "Could not add that activity.");
   }

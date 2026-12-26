@@ -1922,6 +1922,64 @@ button, .tile, .all, .quick-bar, .pill-btn, .cta, .icon-btn, .chip, .durs button
 .day-sculpture-piece.on { transform: translateY(-4px); }
 .day-sculpture-piece.on { filter: drop-shadow(0 10px 14px rgba(92, 64, 38, 0.22)); }
 .day-sculpture-piece.settling { animation: block-settle 720ms var(--spring) both; }
+.day-sculpture-piece.planned {
+  opacity: 0.55;
+  filter: none;
+}
+.day-sculpture-piece.planned .block-shape {
+  outline: 1.5px dashed rgba(92, 64, 38, 0.45);
+  outline-offset: 2px;
+  border-radius: 18px;
+}
+.planned-hit { background: transparent; padding: 0; }
+.planned-remove {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  box-shadow: var(--shadow);
+}
+.stack-plan {
+  display: block;
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.plan-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 18px 14px;
+}
+.plan-picker button {
+  border: 1px solid var(--hairline);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.tile-plan {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.tell-switch { width: 100%; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.tell-switch select {
+  height: 40px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: #fff;
+  padding: 0 10px;
+}
 .day-sculpture-pearl {
   position: absolute;
   left: -7px;
