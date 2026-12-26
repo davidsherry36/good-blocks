@@ -1,4 +1,4 @@
-import { updateBlock, updateBlockSteps } from "@/lib/server/data";
+import { updateBlock, updateBlockNote, updateBlockSteps } from "@/lib/server/data";
 import {
   asId,
   asIso,
@@ -34,6 +34,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const body = await readJson(request);
     if (body instanceof Response) return body;
     const owner = ownerKey(viewer);
+
+    if (body.activityId == null && body.startedAt == null && body.endedAt == null && body.intention != null && body.steps === undefined) {
+      const intention = asString(body.intention, 280);
+      if (intention === null) return json({ error: "That note is too long." }, 400);
+      const result = await updateBlockNote(owner, blockId, intention.trim());
+      if (result === "missing") return json({ error: "That block could not be found." }, 404);
+      return json({ ok: true });
+    }
 
     if (body.activityId == null && body.startedAt == null && body.endedAt == null && body.intention == null) {
       const steps = asSteps(body.steps);

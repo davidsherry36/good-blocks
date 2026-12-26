@@ -39,7 +39,7 @@ export function AddSheet({
   const [startedAt, setStartedAt] = useState(() => new Date(now.getTime() - initialMinutes * 60_000));
   const [endedAt, setEndedAt] = useState(now);
   const [localError, setLocalError] = useState<string | null>(null);
-  const intentionRef = useRef<HTMLTextAreaElement>(null);
+  const intentionRef = useRef<HTMLInputElement>(null);
   const dictation = useRef<DictationHandle | null>(null);
   const [listening, setListening] = useState(false);
   const selected = activities.find((activity) => activity.id === activityId) ?? null;
@@ -152,18 +152,21 @@ export function AddSheet({
             </>
           )}
 
+          {localError || error ? <div className="error">{localError || error}</div> : null}
+        </div>
+        <div className="note-dock">
           <div className="lbl">
-            <div className="a">Intention</div>
-            <div className="b">Dictate with FluidVoice</div>
+            <div className="a">Note</div>
+            <div className="b">Optional, one line</div>
           </div>
-          <div className="intent-box">
-            <textarea
+          <div className="intent-box note-box">
+            <input
               ref={intentionRef}
-              rows={2}
               value={intention}
-              placeholder="What are you setting out to do?"
-              aria-label="Intention"
-              onChange={(event) => setIntention(event.target.value.slice(0, 280))}
+              maxLength={140}
+              placeholder="One line, optional"
+              aria-label="Note"
+              onChange={(event) => setIntention(event.target.value.slice(0, 140))}
             />
             <button
               className={`mic${listening ? " on" : ""}`}
@@ -181,7 +184,7 @@ export function AddSheet({
                 dictation.current = startDictation({
                   onText: (text, meta) => {
                     if (!meta.final) return;
-                    setIntention((current) => (current ? `${current} ${text}` : text).slice(0, 280));
+                    setIntention((current) => (current ? `${current} ${text}` : text).slice(0, 140));
                   },
                   onFallback: () => intentionRef.current?.focus(),
                   onDone: () => {
@@ -194,33 +197,64 @@ export function AddSheet({
               <MicIcon />
             </button>
           </div>
-          {localError || error ? <div className="error">{localError || error}</div> : null}
         </div>
-        <button
-          className="cta"
-          type="button"
-          disabled={busy || !activityId || (mode === "manual" && !valid)}
-          onClick={() => {
-            if (!activityId) return;
-            if (mode === "timer") {
+        {mode === "manual" ? (
+          <div className="note-actions sheet-actions">
+            <button
+              className="note-skip"
+              type="button"
+              disabled={busy || !activityId || !valid}
+              onClick={() => {
+                if (!activityId) return;
+                if (!valid) {
+                  setLocalError("End Time needs to be after Start Time.");
+                  return;
+                }
+                onSaveManual({
+                  activityId,
+                  startedAt: startedAt.toISOString(),
+                  endedAt: endedAt.toISOString(),
+                  intention: "",
+                });
+              }}
+            >
+              Skip
+            </button>
+            <button
+              className="note-save"
+              type="button"
+              disabled={busy || !activityId || !valid}
+              onClick={() => {
+                if (!activityId) return;
+                if (!valid) {
+                  setLocalError("End Time needs to be after Start Time.");
+                  return;
+                }
+                onSaveManual({
+                  activityId,
+                  startedAt: startedAt.toISOString(),
+                  endedAt: endedAt.toISOString(),
+                  intention: intention.trim(),
+                });
+              }}
+            >
+              Save
+            </button>
+          </div>
+        ) : (
+          <button
+            className="cta"
+            type="button"
+            disabled={busy || !activityId}
+            onClick={() => {
+              if (!activityId) return;
               onStart(activityId, target, intention.trim());
-              return;
-            }
-            if (!valid) {
-              setLocalError("End Time needs to be after Start Time.");
-              return;
-            }
-            onSaveManual({
-              activityId,
-              startedAt: startedAt.toISOString(),
-              endedAt: endedAt.toISOString(),
-              intention: intention.trim(),
-            });
-          }}
-        >
-          {mode === "timer" ? <PlayIcon size={14} /> : null}
-          {mode === "timer" ? "Start Timer" : "Save Block"}
-        </button>
+            }}
+          >
+            <PlayIcon size={14} />
+            Start Timer
+          </button>
+        )}
       </div>
     </div>
   );

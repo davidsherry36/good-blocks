@@ -210,7 +210,7 @@ export function CeramicTower({
             {formatDuration(blockDurationMs(active))}
           </span>
           {isWalkActivity(active) && formatSteps(active.steps) ? <span>{formatSteps(active.steps)}</span> : null}
-          {active.intention ? <em>{active.intention}</em> : null}
+          {active.intention ? <em className="piece-note">{active.intention}</em> : null}
           {onOpen ? (
             <button type="button" onClick={() => onOpen(active)}>
               Edit

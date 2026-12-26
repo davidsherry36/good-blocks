@@ -433,6 +433,18 @@ export async function updateBlock(
   return rows.length > 0 ? "updated" : "missing";
 }
 
+export async function updateBlockNote(
+  owner: string,
+  blockId: string,
+  intention: string,
+): Promise<"updated" | "missing"> {
+  const rows = await sql(
+    `update blocks set intention = $3 where owner = $1 and id = $2 returning id`,
+    [owner, blockId, intention],
+  );
+  return rows.length > 0 ? "updated" : "missing";
+}
+
 export async function updateBlockSteps(
   owner: string,
   blockId: string,

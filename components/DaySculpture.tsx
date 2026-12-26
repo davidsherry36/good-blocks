@@ -126,7 +126,7 @@ export function DaySculpture({
             {active.range} · {formatDuration(active.minutes * 60000)}
           </span>
           {active.walk && formatSteps(active.steps) ? <span>{formatSteps(active.steps)}</span> : null}
-          {active.note ? <em>{active.note}</em> : null}
+          {active.note ? <em className="piece-note">{active.note}</em> : null}
           {active.block && onOpen ? (
             <button type="button" onClick={() => onOpen(active.block!)}>
               Edit

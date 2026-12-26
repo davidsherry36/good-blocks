@@ -98,8 +98,8 @@ export function EditBlockSheet({
             </label>
           ) : null}
           <div className="lbl">
-            <div className="a">Add Details</div>
-            <div className="b">Dictate with FluidVoice</div>
+            <div className="a">Note</div>
+            <div className="b">Optional, and easy to change</div>
           </div>
           <div className="intent-box">
             <textarea

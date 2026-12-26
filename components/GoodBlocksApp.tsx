@@ -15,7 +15,7 @@ import { ManifestoView } from "./ManifestoView";
 import { MenuView } from "./MenuView";
 import { PinSheet } from "./PinSheet";
 import { ReportsView } from "./ReportsView";
-import { SaveTimerSheet } from "./SaveTimerSheet";
+import { NotePrompt } from "./NotePrompt";
 import { WalkPrompt } from "./WalkPrompt";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
 
@@ -69,7 +69,16 @@ export function GoodBlocksApp() {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
-  const [sheet, setSheet] = useState<"add" | "pins" | "save" | "walk" | null>(null);
+  const [sheet, setSheet] = useState<"add" | "pins" | "walk" | null>(null);
+  const [notePrompt, setNotePrompt] = useState<{
+    id: string;
+    name: string;
+    shape: string;
+    color: string;
+    note: string;
+    slug: string | null;
+    activityName: string | null;
+  } | null>(null);
   const [logActivityId, setLogActivityId] = useState<string | null>(null);
   const [walkPrompt, setWalkPrompt] = useState<{ blockId: string } | null>(null);
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
@@ -202,6 +211,33 @@ export function GoodBlocksApp() {
     setWalkPrompt({ blockId: saved.id });
   }
 
+  async function finishTimer() {
+    const current = state?.timer;
+    if (!current) return;
+    const savedNote = intention.trim();
+    await run(async () => {
+      const saved = await api<{ id: string | null; slug: string | null; activityName: string | null }>("/api/timer", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "stop",
+          startedAt: current.startedAt,
+          endedAt: new Date().toISOString(),
+          intention: savedNote,
+        }),
+      });
+      if (!saved.id) return;
+      setNotePrompt({
+        id: saved.id,
+        name: current.activityName,
+        shape: current.shape,
+        color: current.color,
+        note: savedNote,
+        slug: saved.slug,
+        activityName: saved.activityName,
+      });
+    }, "Block saved");
+  }
+
   async function startActivity(activityId: string, target: TargetMinutes, note: string, name: string) {
     try {
       setBusy(true);
@@ -290,7 +326,7 @@ export function GoodBlocksApp() {
             onResume={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }).then(() => undefined))}
             onStop={() => {
               if (timer && timerElapsedMs(timer, Date.now()) < 20_000) setDialog({ kind: "short" });
-              else setSheet("save");
+              else void finishTimer();
             }}
             onDiscard={() => setDialog({ kind: "discard" })}
             onStartedAt={(startedAt) =>
@@ -461,23 +497,29 @@ export function GoodBlocksApp() {
         />
       ) : null}
 
-      {sheet === "save" && timer ? (
-        <SaveTimerSheet
-          timer={timer}
-          intention={intention}
+      {notePrompt ? (
+        <NotePrompt
+          name={notePrompt.name}
+          shape={notePrompt.shape}
+          color={notePrompt.color}
+          initialNote={notePrompt.note}
           busy={busy}
           error={actionError}
-          onClose={() => setSheet(null)}
-          onSave={(input) =>
+          onSkip={() => {
+            const saved = notePrompt;
+            setNotePrompt(null);
+            maybePromptWalk({ id: saved.id, slug: saved.slug, activityName: saved.activityName }, state?.settings.autoTrackWalkSteps ?? false);
+          }}
+          onSave={(note) =>
             run(async () => {
-              const saved = await api<{ id: string | null; slug: string | null; activityName: string | null }>("/api/timer", {
-                method: "POST",
-                body: JSON.stringify({ action: "stop", ...input }),
+              await api(`/api/entries/${notePrompt.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ intention: note }),
               });
-              setSheet(null);
-              setTab("log");
-              maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
-            }, "Block saved")
+              const saved = notePrompt;
+              setNotePrompt(null);
+              maybePromptWalk({ id: saved.id, slug: saved.slug, activityName: saved.activityName }, state?.settings.autoTrackWalkSteps ?? false);
+            }, note ? "Note saved" : "Block saved")
           }
         />
       ) : null}
@@ -550,7 +592,7 @@ export function GoodBlocksApp() {
                     type="button"
                     onClick={() => {
                       setDialog(null);
-                      setSheet("save");
+                      void finishTimer();
                     }}
                   >
                     Save
@@ -698,7 +740,7 @@ export function GoodBlocksApp() {
         />
       ) : null}
 
-      {toast && !walkPrompt ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
+      {toast && !walkPrompt && !notePrompt ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
     </>
   );
 }
