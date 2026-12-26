@@ -15,7 +15,8 @@ import {
 import type { Activity, AppState, Block, Timer } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ChevronIcon, GearIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
-import { QuickLog } from "./QuickLog";
+import { CoachCard } from "./CoachCard";
+import { TellGoodBlocks } from "./TellGoodBlocks";
 import { TimeField } from "./TimeField";
 import { TodayStack } from "./TodayStack";
 
@@ -31,6 +32,7 @@ export function HomeView({
   onQuickLog,
   onOpenTickTick,
   onStart,
+  onStartSuggested,
   onPause,
   onResume,
   onStop,
@@ -51,6 +53,7 @@ export function HomeView({
   onQuickLog: (activity: Activity) => void;
   onOpenTickTick: () => void;
   onStart: (activity: Activity) => void;
+  onStartSuggested: (activity: Activity, minutes: number) => void;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -100,9 +103,22 @@ export function HomeView({
         </div>
       </div>
 
-      <TodayStack blocks={todayBlocks} activities={state.activities} timer={state.timer} now={now} onOpen={onEditBlock} />
+      <CoachCard
+        activities={state.activities}
+        refreshKey={`${todayBlocks.map((block) => block.id).join(",")}|${state.timer?.startedAt ?? ""}`}
+        busy={busy}
+        hidden={Boolean(state.timer)}
+        onStart={onStartSuggested}
+      />
 
-      <QuickLog activities={state.activities} busy={busy} onSave={onQuickSave} />
+      <TellGoodBlocks
+        activities={state.activities}
+        busy={busy}
+        onStart={onStartSuggested}
+        onLog={onQuickSave}
+      />
+
+      <TodayStack blocks={todayBlocks} activities={state.activities} timer={state.timer} now={now} onOpen={onEditBlock} />
 
       {state.timer ? (
         <LiveCard

@@ -338,6 +338,14 @@ export function GoodBlocksApp() {
                 activity.shortName,
               )
             }
+            onStartSuggested={(activity, minutes) =>
+              startActivity(
+                activity.id,
+                targetFromMinutes(minutes) ?? minutes,
+                "",
+                activity.shortName,
+              )
+            }
             onPause={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }).then(() => undefined))}
             onResume={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }).then(() => undefined))}
             onStop={() => {
