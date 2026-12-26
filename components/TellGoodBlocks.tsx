@@ -147,14 +147,17 @@ export function TellGoodBlocks({
               className="coach-start"
               type="button"
               disabled={busy}
-              onClick={() =>
+              onClick={() => {
                 onLog({
                   activityId: switchId || (answer?.kind === "log" ? answer.activityId : ""),
                   startedAt: logTarget.startedAt,
                   endedAt: logTarget.endedAt,
                   intention: logTarget.note,
-                })
-              }
+                });
+                setAnswer(null);
+                setText("");
+                setSwitchId("");
+              }}
             >
               Log it
             </button>
@@ -165,14 +168,17 @@ export function TellGoodBlocks({
                 className="coach-start"
                 type="button"
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
                   onAddAndLog({
                     name: answer.title,
                     startedAt: answer.startedAt,
                     endedAt: answer.endedAt,
                     intention: answer.note,
-                  })
-                }
+                  });
+                  setAnswer(null);
+                  setText("");
+                  setSwitchId("");
+                }}
               >
                 Add as new Good Block & log
               </button>
@@ -180,15 +186,18 @@ export function TellGoodBlocks({
                 className="coach-swap"
                 type="button"
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
                   onLog({
                     activityId: "",
                     startedAt: answer.startedAt,
                     endedAt: answer.endedAt,
                     intention: answer.note,
                     oneOffName: answer.title,
-                  })
-                }
+                  });
+                  setAnswer(null);
+                  setText("");
+                  setSwitchId("");
+                }}
               >
                 Log as one-off block
               </button>

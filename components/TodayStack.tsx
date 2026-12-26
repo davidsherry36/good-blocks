@@ -30,7 +30,7 @@ export function TodayStack({
 }) {
   const planned = intentions
     .map((id) => activities.find((activity) => activity.id === id && !activity.archived))
-    .filter((activity): activity is Activity => Boolean(activity));
+    .filter((activity): activity is Activity => activity != null && activity.id !== timer?.activityId);
   const count = blocks.length + (timer ? 1 : 0);
   return (
     <section
