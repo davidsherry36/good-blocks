@@ -7,8 +7,6 @@ import { sql } from "./db";
 const API = "https://api.ticktick.com/open/v1";
 const AUTHORIZE = "https://ticktick.com/oauth/authorize";
 const TOKEN = "https://ticktick.com/oauth/token";
-const PUBLIC_REDIRECT = "https://good-blocks.apps.grok.bot/api/ticktick/callback";
-
 type ConnectionRow = {
   access_token_enc: string;
   refresh_token_enc: string | null;
@@ -51,8 +49,12 @@ export function ticktickEnvToken(): string {
 export function ticktickRedirectUri(request: Request): string {
   const configured = env("TICKTICK_REDIRECT_URI");
   if (configured) return configured;
-  if (env("CURSOR_APP_ID")) return PUBLIC_REDIRECT;
   return new URL("/api/ticktick/callback", request.url).toString();
+}
+
+async function ownerMayUseEnvToken(owner: string): Promise<boolean> {
+  const rows = await sql<{ is_owner: boolean }>("select is_owner from users where id = $1", [owner]);
+  return Boolean(rows[0]?.is_owner);
 }
 
 async function encryptionKey(): Promise<Buffer> {
@@ -90,11 +92,19 @@ export async function ticktickStatus(owner: string): Promise<TickTickStatus> {
     [owner],
   );
   const source = rows[0]?.source;
+  if (source === "env" && !(await ownerMayUseEnvToken(owner))) {
+    return {
+      connected: false,
+      source: null,
+      oauthAvailable: ticktickOAuthReady(),
+      envTokenAvailable: false,
+    };
+  }
   return {
     connected: Boolean(rows[0]),
     source: source === "oauth" || source === "token" || source === "env" || source === "mock" ? source : rows[0] ? "token" : null,
     oauthAvailable: ticktickOAuthReady(),
-    envTokenAvailable: Boolean(ticktickEnvToken()),
+    envTokenAvailable: Boolean(ticktickEnvToken()) && (await ownerMayUseEnvToken(owner)),
   };
 }
 
@@ -129,6 +139,7 @@ async function connectionFor(owner: string): Promise<{ token: string; source: st
     [owner],
   );
   if (!rows[0]) return null;
+  if (rows[0].source === "env" && !(await ownerMayUseEnvToken(owner))) return null;
   return { token: await decryptSecret(rows[0].access_token_enc), source: rows[0].source };
 }
 

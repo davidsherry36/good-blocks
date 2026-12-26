@@ -22,6 +22,7 @@ export async function POST(request: Request) {
     }
 
     if (body.useEnv === true) {
+      if (!viewer.isOwner) return json({ error: "Only the owner can use the saved TickTick token." }, 403);
       const token = ticktickEnvToken();
       if (!token) return json({ error: "No TickTick token is saved in app secrets yet." }, 400);
       if (!(await validateTickTickToken(token))) return json({ error: "That TickTick token could not open your tasks." }, 400);
