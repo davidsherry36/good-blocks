@@ -29,7 +29,6 @@ export function HomeView({
   onOpenMenu,
   onEditPins,
   onOpenAdd,
-  onQuickLog,
   onOpenTickTick,
   onStart,
   onStartSuggested,
@@ -57,7 +56,6 @@ export function HomeView({
   onOpenMenu: () => void;
   onEditPins: () => void;
   onOpenAdd: () => void;
-  onQuickLog: (activity: Activity) => void;
   onOpenTickTick: () => void;
   onStart: (activity: Activity) => void;
   onStartSuggested: (activity: Activity, minutes: number) => void;
@@ -118,58 +116,6 @@ export function HomeView({
         </div>
       </div>
 
-      <CoachCard
-        activities={state.activities}
-        refreshKey={`${todayBlocks.map((block) => block.id).join(",")}|${state.timer?.startedAt ?? ""}`}
-        busy={busy}
-        hidden={Boolean(state.timer)}
-        onStart={onStartSuggested}
-      />
-
-      <TellGoodBlocks
-        activities={state.activities}
-        aliases={state.aliases ?? []}
-        pins={state.pins}
-        blocks={state.blocks}
-        busy={busy}
-        onStart={onStartSuggested}
-        onLog={onQuickSave}
-        onAddAndLog={onAddAndLog}
-        onRemember={onRememberPhrase}
-      />
-
-      <TodayStack
-        blocks={todayBlocks}
-        activities={state.activities}
-        intentions={intentions}
-        timer={state.timer}
-        now={now}
-        onOpen={onEditBlock}
-        onActivate={onActivateIntention}
-        onRemoveIntention={onRemoveIntention}
-        onReorderIntentions={onReorderIntentions}
-        onDropActivity={onDropIntention}
-        onPlan={() => setPlanning((value) => !value)}
-      />
-      {planning ? (
-        <div className="plan-picker">
-          {state.activities
-            .filter((activity) => !activity.archived && activity.slug !== "one-off" && activity.slug !== "ticktick-task")
-            .map((activity) => (
-              <button
-                key={activity.id}
-                type="button"
-                onClick={() => {
-                  onDropIntention(activity.id);
-                  setPlanning(false);
-                }}
-              >
-                {activity.shortName}
-              </button>
-            ))}
-        </div>
-      ) : null}
-
       {state.timer ? (
         <LiveCard
           timer={state.timer}
@@ -216,7 +162,7 @@ export function HomeView({
               .replace(/^Today · /, "Today ")
               .replace(/^Not logged yet$/, "");
             const meta = running && state.timer
-              ? `${minutes}m · ${paused ? "Paused" : formatClock(timerElapsedMs(state.timer, now))}`
+              ? `${paused ? "Paused" : "Logging"} · ${formatClock(timerElapsedMs(state.timer, now))}`
               : recency
                 ? `${minutes}m · ${recency}`
                 : `${minutes}m`;
@@ -257,7 +203,7 @@ export function HomeView({
                 <button
                   className="tile-hit"
                   type="button"
-                  aria-label={running ? `${activity.name} is timing` : `Start ${activity.name}`}
+                  aria-label={running ? `${activity.name} is logging` : `Start ${activity.name}`}
                   onClick={() => (running ? onFocusTimer() : onStart(activity))}
                 >
                   <span className="ic">
@@ -265,42 +211,70 @@ export function HomeView({
                   </span>
                   <span className="nm">{activity.name}</span>
                   <span className="last">{meta}</span>
+                  <span className="tile-start">{running ? (paused ? "Paused" : "Logging") : "Start"}</span>
                 </button>
                 {running ? (
                   <span className="tile-live" aria-hidden="true">
                     {paused ? <PauseIcon size={11} color="#1c1917" /> : <i />}
                   </span>
-                ) : (
-                  <>
-                  <button
-                    className="tile-plan"
-                    type="button"
-                    aria-label={`Plan ${activity.name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onDropIntention(activity.id);
-                    }}
-                  >
-                    Plan
-                  </button>
-                  <button
-                    className="tile-log"
-                    type="button"
-                    aria-label={`Log ${activity.name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onQuickLog(activity);
-                    }}
-                  >
-                    +
-                  </button>
-                  </>
-                )}
+                ) : null}
               </div>
             );
           })}
         </div>
       )}
+
+      <TellGoodBlocks
+        activities={state.activities}
+        aliases={state.aliases ?? []}
+        pins={state.pins}
+        blocks={state.blocks}
+        busy={busy}
+        onStart={onStartSuggested}
+        onLog={onQuickSave}
+        onAddAndLog={onAddAndLog}
+        onRemember={onRememberPhrase}
+      />
+
+      <CoachCard
+        activities={state.activities}
+        refreshKey={`${todayBlocks.map((block) => block.id).join(",")}|${state.timer?.startedAt ?? ""}`}
+        busy={busy}
+        hidden={Boolean(state.timer)}
+        onStart={onStartSuggested}
+      />
+
+      <TodayStack
+        blocks={todayBlocks}
+        activities={state.activities}
+        intentions={intentions}
+        timer={state.timer}
+        now={now}
+        onOpen={onEditBlock}
+        onActivate={onActivateIntention}
+        onRemoveIntention={onRemoveIntention}
+        onReorderIntentions={onReorderIntentions}
+        onDropActivity={onDropIntention}
+        onPlan={() => setPlanning((value) => !value)}
+      />
+      {planning ? (
+        <div className="plan-picker">
+          {state.activities
+            .filter((activity) => !activity.archived && activity.slug !== "one-off" && activity.slug !== "ticktick-task")
+            .map((activity) => (
+              <button
+                key={activity.id}
+                type="button"
+                onClick={() => {
+                  onDropIntention(activity.id);
+                  setPlanning(false);
+                }}
+              >
+                {activity.shortName}
+              </button>
+            ))}
+        </div>
+      ) : null}
 
       <div className="home-all">
         <button className="ticktick-home" type="button" onClick={onOpenTickTick}>
@@ -374,7 +348,7 @@ function LiveCard({
           <div className="nm">{timer.ticktickTitle || timer.activityName}</div>
           <div className="sub">
             <i className="pearl-dot" />
-            {paused ? "Paused" : "Timing"}
+            {paused ? "Paused" : "Logging now"}
             {timer.ticktickTitle ? ` · ${timer.activityName}` : ""}
             {timer.targetMinutes ? ` · ${timer.targetMinutes}m target` : " · Open"}
           </div>

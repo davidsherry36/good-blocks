@@ -357,7 +357,28 @@ input, textarea, select { font-size: 16px; }
 }
 .tile.running {
   border: 1.5px solid #1c1917;
+  box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.06);
 }
+.tile.running .tile-live i {
+  animation: tile-pulse 1.4s ease-in-out infinite;
+}
+@keyframes tile-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.45; }
+}
+.tile-start {
+  margin-top: 2px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #1c1917;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+}
+.tile.running .tile-start { background: #3d9b6e; }
 .tile-hit {
   width: 100%;
   min-height: 152px;
@@ -1292,11 +1313,50 @@ input, textarea, select { font-size: 16px; }
   color: var(--faint);
   font-size: 13px;
 }
-.tell-help {
-  margin-top: 8px;
-  color: var(--muted);
+.tell-assign {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 16px;
+  background: #f6f4ef;
+}
+.tell-assign span { flex: 1; min-width: 0; }
+.tell-assign b {
+  display: block;
+  font-family: var(--font-serif), "EB Garamond", Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.tell-assign small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-soft);
   font-size: 12px;
-  line-height: 1.35;
+}
+.tell-go {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #1c1917;
+  color: #fff;
+  font-weight: 650;
+}
+.tell-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.tell-quiet select, .tell-quiet button {
+  min-height: 36px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: #fff;
+  padding: 0 10px;
+  font-size: 13px;
 }
 .tell-preview {
   display: grid;

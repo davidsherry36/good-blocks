@@ -278,6 +278,7 @@ export function GoodBlocksApp() {
       setSheet(null);
       setTab("home");
       await refresh();
+      window.setTimeout(() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
     } catch (error) {
       const err = error as Error & { code?: string };
       if (err.code === "timer_active") {
@@ -334,11 +335,6 @@ export function GoodBlocksApp() {
             onOpenAdd={() => {
               setActionError(null);
               setLogActivityId(null);
-              setSheet("add");
-            }}
-            onQuickLog={(activity) => {
-              setActionError(null);
-              setLogActivityId(activity.id);
               setSheet("add");
             }}
             onOpenTickTick={() => {

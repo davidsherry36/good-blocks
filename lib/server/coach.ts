@@ -157,6 +157,7 @@ export async function answerCoachAsk(owner: string, user: AuthUser, text: string
   if (!raw) return fallback;
   const parsed = parseJson(raw);
   if (parsed?.kind === "suggest") {
+    if (fallback.kind !== "suggest") return fallback;
     const slug = typeof parsed.slug === "string" ? parsed.slug : "";
     const pick = rankCoachPicks(context).find((item) => item.slug === slug);
     if (!pick) return fallback;

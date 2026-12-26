@@ -41,7 +41,6 @@ export function TellGoodBlocks({
   const [hint, setHint] = useState<string | null>(null);
   const [remote, setRemote] = useState<{ phrase: string; answer: CoachAsk } | null>(null);
   const [switchId, setSwitchId] = useState("");
-  const [remembered, setRemembered] = useState<string | null>(null);
   const session = useRef<DictationHandle | null>(null);
   const visible = activities.filter((activity) => !activity.archived && activity.slug !== "one-off");
   const timeZone = typeof Intl === "undefined" ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -84,8 +83,13 @@ export function TellGoodBlocks({
     setText("");
     setRemote(null);
     setSwitchId("");
-    setRemembered(null);
     setHint(null);
+  }
+
+  function applySpoken(spoken: string) {
+    setText(spoken.slice(0, 240));
+    setSwitchId("");
+    setRemote(null);
   }
 
   function toggleMic() {
@@ -101,12 +105,7 @@ export function TellGoodBlocks({
     }
     setListening(true);
     session.current = startDictation({
-      onText: (spoken) => {
-        setText(spoken.slice(0, 240));
-        setSwitchId("");
-        setRemembered(null);
-        setRemote(null);
-      },
+      onText: applySpoken,
       onFallback: (reason) => setHint(reason),
       onError: (message) => setHint(message),
       onDone: () => {
@@ -121,12 +120,12 @@ export function TellGoodBlocks({
   const chosenId = switchId || logAnswer?.activityId || "";
   const chosen = visible.find((activity) => activity.id === chosenId) ?? null;
   const suggested = answer?.kind === "suggest" ? activities.find((item) => item.id === answer.pick.activityId) ?? null : null;
-  const rememberPhrase = logAnswer?.rememberPhrase && !remembered ? logAnswer.rememberPhrase : null;
-  const canLog = Boolean(chosen && (logAnswer || unmatched));
+  const target = logAnswer ?? unmatched;
 
-  function logChosen() {
-    const target = logAnswer ?? unmatched;
+  async function logChosen() {
     if (!chosen || !target || busy) return;
+    const remember = logAnswer?.rememberPhrase || (unmatched ? unmatched.title.toLowerCase() : "");
+    if (remember) await onRemember(remember, chosen.id);
     onLog({
       activityId: chosen.id,
       startedAt: target.startedAt,
@@ -134,12 +133,6 @@ export function TellGoodBlocks({
       intention: logAnswer?.note || unmatched?.title.toLowerCase() || "",
     });
     clearDraft();
-  }
-
-  async function rememberChosen() {
-    if (!rememberPhrase || !chosen) return;
-    await onRemember(rememberPhrase, chosen.id);
-    setRemembered(rememberPhrase);
   }
 
   return (
@@ -153,18 +146,17 @@ export function TellGoodBlocks({
             clearDraft();
             return;
           }
-          if (canLog) logChosen();
+          void logChosen();
         }}
       >
         <input
           value={text}
           maxLength={240}
-          placeholder="10 min mobility at 7:30, or ask"
+          placeholder='Quick log, like "10 min mobility at 7:30"'
           aria-label="Tell Good Blocks"
           onChange={(event) => {
             setText(event.target.value);
             setSwitchId("");
-            setRemembered(null);
             setRemote(null);
           }}
         />
@@ -178,113 +170,91 @@ export function TellGoodBlocks({
           <MicIcon />
         </button>
       </form>
-      <p className="tell-help">Matches as you type and learns shortcuts like mobility → Workout.</p>
       {hint ? <p className="hint">{hint}</p> : null}
 
       {answer?.kind === "suggest" && suggested ? (
-        <div className="tell-preview" aria-live="polite">
-          <div className="tell-match">
-            <BlockShape3D shape={suggested.shape} color={suggested.color} size={36} shadow={false} />
-            <span>
-              <b>{suggested.shortName}</b>
-              <small>{answer.pick.minutes} min · suggestion</small>
-            </span>
-          </div>
-          <p>{answer.pick.line}</p>
-          <button className="coach-start" type="button" disabled={busy} onClick={() => { onStart(suggested, answer.pick.minutes); clearDraft(); }}>
-            Start {suggested.shortName}
+        <div className="tell-assign" aria-live="polite">
+          <BlockShape3D shape={suggested.shape} color={suggested.color} size={32} shadow={false} />
+          <span>
+            <b>{suggested.shortName}</b>
+            <small>{answer.pick.minutes} min</small>
+          </span>
+          <button className="tell-go" type="button" disabled={busy} onClick={() => { onStart(suggested, answer.pick.minutes); clearDraft(); }}>
+            Start
           </button>
         </div>
       ) : null}
 
-      {logAnswer || unmatched ? (
-        <div className="tell-preview" aria-live="polite">
+      {target ? (
+        <div className="tell-assign" aria-live="polite">
           {chosen ? (
-            <div className="tell-match">
-              <BlockShape3D shape={chosen.shape} color={chosen.color} size={36} shadow={false} />
+            <>
+              <BlockShape3D shape={chosen.shape} color={chosen.color} size={32} shadow={false} />
               <span>
-                <b>{chosen.name}</b>
+                <b>{chosen.shortName}</b>
                 <small>
-                  {(logAnswer ?? unmatched)!.minutes} min · {previewWhen((logAnswer ?? unmatched)!.startedAt, (logAnswer ?? unmatched)!.endedAt)}
+                  {target.minutes} min · {previewWhen(target.startedAt, target.endedAt)}
+                  {logAnswer?.note ? ` · ${logAnswer.note}` : ""}
                 </small>
               </span>
-            </div>
+              <button className="tell-go" type="button" disabled={busy} onClick={() => void logChosen()}>
+                Log
+              </button>
+            </>
           ) : (
-            <p>{unmatched?.line}</p>
+            <span>
+              <b>{unmatched?.title}</b>
+              <small>No match yet · create it or match a block</small>
+            </span>
           )}
-          {logAnswer?.note ? <em>{logAnswer.note}</em> : unmatched ? <em>{unmatched.title}</em> : null}
-          {rememberPhrase && chosen ? (
-            <button className="tell-alias" type="button" onClick={() => void rememberChosen()}>
-              Matched to {chosen.shortName} · Remember &apos;{rememberPhrase}&apos; → {chosen.shortName}
-            </button>
-          ) : null}
-          {remembered && chosen ? (
-            <p className="tell-remembered">Remembered &apos;{remembered}&apos; → {chosen.shortName}</p>
-          ) : null}
-          {logAnswer?.matchSource === "learned" && logAnswer.note ? (
-            <p className="tell-remembered">Matched to {chosen?.shortName ?? logAnswer.activityName} · {logAnswer.note}</p>
-          ) : null}
-          <label className="tell-switch">
-            <span>{chosen ? "Use a different Good Block" : "Match to a Good Block"}</span>
-            <select
-              aria-label="Switch to an existing Good Block"
-              value={chosenId}
-              onChange={(event) => setSwitchId(event.target.value)}
-            >
-              <option value="">Choose a block</option>
-              {visible.map((activity) => (
-                <option key={activity.id} value={activity.id}>
-                  {activity.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {canLog ? (
-            <button className="coach-start" type="button" disabled={busy} onClick={logChosen}>
-              Log
-            </button>
-          ) : null}
-          {unmatched || rememberPhrase ? (
-            <div className="tell-secondary">
-              <button
-                className="coach-swap"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  const target = unmatched ?? logAnswer;
-                  if (!target) return;
-                  onAddAndLog({
-                    name: unmatched?.title ?? rememberPhrase ?? target.line,
-                    startedAt: target.startedAt,
-                    endedAt: target.endedAt,
-                    intention: target.note,
-                  });
-                  clearDraft();
-                }}
-              >
-                Create new Good Block
-              </button>
-              <button
-                className="coach-swap"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  const target = unmatched ?? logAnswer;
-                  if (!target) return;
-                  onLog({
-                    activityId: "",
-                    startedAt: target.startedAt,
-                    endedAt: target.endedAt,
-                    intention: target.note,
-                    oneOffName: unmatched?.title ?? rememberPhrase ?? "One-off block",
-                  });
-                  clearDraft();
-                }}
-              >
-                Log as one-off
-              </button>
-            </div>
-          ) : null}
+        </div>
+      ) : null}
+
+      {unmatched && !chosen ? (
+        <div className="tell-quiet">
+          <select
+            aria-label="Assign a Good Block"
+            value={switchId}
+            onChange={(event) => setSwitchId(event.target.value)}
+          >
+            <option value="">Match to an existing block</option>
+            {visible.map((activity) => (
+              <option key={activity.id} value={activity.id}>
+                {activity.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              onAddAndLog({
+                name: unmatched.title,
+                startedAt: unmatched.startedAt,
+                endedAt: unmatched.endedAt,
+                intention: unmatched.note,
+              });
+              clearDraft();
+            }}
+          >
+            + Create &quot;{unmatched.title}&quot;
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              onLog({
+                activityId: "",
+                startedAt: unmatched.startedAt,
+                endedAt: unmatched.endedAt,
+                intention: unmatched.note,
+                oneOffName: unmatched.title,
+              });
+              clearDraft();
+            }}
+          >
+            Log as one-off
+          </button>
         </div>
       ) : null}
       {answer?.kind === "none" && text.trim() ? <p className="hint">{answer.line}</p> : null}

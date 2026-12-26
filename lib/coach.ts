@@ -1,5 +1,5 @@
 import { defaultMinutesFor } from "./catalog";
-import { extractDurationMinutes, extractTimeRef, guessLogTitle, matchActivity, parseLogPhrase } from "./parse-log";
+import { guessLogTitle, matchActivity, parseLogPhrase } from "./parse-log";
 import { blockDurationMs, sameDay, startOfDay } from "./time";
 import type { Activity, Block, PhraseAlias } from "./types";
 
@@ -230,24 +230,16 @@ export function heuristicAsk(text: string, context: CoachContext): CoachAsk {
     };
   }
 
-  const duration = extractDurationMinutes(phrase);
-  const timeRef = extractTimeRef(phrase, context.now);
-  if (duration != null || !timeRef.justNow || looksLikeLog(phrase)) {
-    const title = guessLogTitle(phrase);
-    return {
-      kind: "unmatched",
-      title,
-      minutes: parsed.durationMinutes,
-      note: "",
-      startedAt: parsed.startedAt.toISOString(),
-      endedAt: parsed.endedAt.toISOString(),
-      line: `${title} · ${parsed.durationMinutes} min`,
-    };
-  }
-
-  const pick = heuristicNext(context);
-  if (pick) return { kind: "suggest", pick: { ...pick, line: "I can start this one, or you can name a block to log." } };
-  return { kind: "none", line: "I could not match that yet. Try a block name, or ask what fits." };
+  const title = guessLogTitle(phrase);
+  return {
+    kind: "unmatched",
+    title,
+    minutes: parsed.durationMinutes,
+    note: "",
+    startedAt: parsed.startedAt.toISOString(),
+    endedAt: parsed.endedAt.toISOString(),
+    line: `${title} · ${parsed.durationMinutes} min`,
+  };
 }
 
 export function compactCoachSummary(context: CoachContext) {

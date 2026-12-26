@@ -32,7 +32,7 @@ const ALIASES: Record<string, string[]> = {
   sauna: ["sauna"],
   workout: ["workout", "worked out", "exercise", "gym", "lifted", "lifting", "lift"],
   walk: ["go for a walk", "went for a walk", "went on a walk", "walked", "walking", "walk"],
-  healthy: ["eat something healthy", "ate something healthy", "healthy meal", "healthy food", "salad", "vegetables", "ate healthy"],
+  healthy: ["eat something healthy", "ate something healthy", "eat healthy", "ate healthy", "healthy meal", "healthy food", "healthy", "salad", "vegetables"],
   invest: ["buy long-term investments", "long-term investments", "investments", "invested", "investing", "invest"],
   content: ["create original content", "original content", "wrote content", "created content", "made content", "content"],
   smoothie: ["eat a smoothie", "drank a smoothie", "had a smoothie", "made a smoothie", "smoothie"],
@@ -294,7 +294,94 @@ export function matchLogActivity(activities: Activity[], text: string, aliases: 
     const hit = synonyms.find((synonym) => phraseInText(text, synonym));
     if (hit) return { activity, source: "synonym", phrase: hit };
   }
+
+  const fuzzy = fuzzyMatch(visible, text);
+  if (fuzzy) return fuzzy;
+
+  const last = normalize(text).split(" ").filter(Boolean).at(-1) ?? "";
+  if (last.length >= 3) {
+    const hits: ActivityMatch[] = [];
+    for (const activity of visible) {
+      const names = [
+        activity.name,
+        activity.shortName,
+        ...(activity.slug ? ALIASES[activity.slug] ?? [] : []),
+        ...(activity.slug ? SYNONYMS[activity.slug] ?? [] : []),
+      ]
+        .map((value) => normalize(value))
+        .filter((value) => value.startsWith(last) && value !== last);
+      if (names[0]) hits.push({ activity, source: "exact", phrase: null });
+    }
+    if (hits.length === 1) return hits[0]!;
+  }
   return null;
+}
+
+const STOP_TOKENS = new Set([
+  "a", "an", "the", "of", "for", "to", "my", "and", "at", "today", "yesterday", "just", "did", "min", "mins", "minute", "minutes", "am", "pm",
+]);
+
+function editDistance(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const grid = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i++) grid[i]![0] = i;
+  for (let j = 0; j < cols; j++) grid[0]![j] = j;
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      grid[i]![j] = Math.min(grid[i - 1]![j]! + 1, grid[i]![j - 1]! + 1, grid[i - 1]![j - 1]! + cost);
+    }
+  }
+  return grid[a.length]![b.length]!;
+}
+
+function closeToken(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < 3 || b.length < 3) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  return editDistance(a, b) <= 1;
+}
+
+function activityTokens(activity: Activity): string[] {
+  const values = [
+    activity.name,
+    activity.shortName,
+    ...(activity.slug ? ALIASES[activity.slug] ?? [] : []),
+    ...(activity.slug ? SYNONYMS[activity.slug] ?? [] : []),
+  ];
+  return [...new Set(values.flatMap((value) => normalize(value).split(" ").filter((token) => token.length >= 3 && !STOP_TOKENS.has(token))))];
+}
+
+function fuzzyMatch(activities: Activity[], text: string): ActivityMatch | null {
+  const input = normalize(text)
+    .split(" ")
+    .filter((token) => token && !/^\d+$/.test(token) && (!STOP_TOKENS.has(token) || token === "at"));
+  if (input.length === 0) return null;
+
+  let best: ActivityMatch | null = null;
+  let bestScore = 0;
+  let ties = 0;
+  for (const activity of activities) {
+    const vocab = activityTokens(activity);
+    let score = 0;
+    let distinctive = false;
+    for (const token of input) {
+      const hit = vocab.find((word) => word === token || closeToken(token, word) || (token.length >= 4 && word.startsWith(token)));
+      if (!hit) continue;
+      score += hit.length >= 5 ? 3 : 2;
+      if (hit.length >= 5 || token.length >= 5) distinctive = true;
+    }
+    if (!distinctive && score < 4) continue;
+    if (score > bestScore) {
+      best = { activity, source: "exact", phrase: null };
+      bestScore = score;
+      ties = 1;
+    } else if (score === bestScore && score > 0) {
+      ties += 1;
+    }
+  }
+  return ties === 1 ? best : null;
 }
 
 function atLocal(day: Date, hour: number, minute: number): Date {
