@@ -2,29 +2,28 @@
 
 import { useState } from "react";
 import {
-  clampTimerStart,
   formatClock,
-  formatDuration,
-  formatStartedAgo,
-  formatTime,
+  formatClockHms,
+  formatSinceLast,
+  formatStartLabel,
   timerElapsedMs,
 } from "@/lib/time";
-import type { Timer } from "@/lib/types";
+import type { Activity, Block, Timer } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
-import { PauseIcon, PlayIcon } from "./Icons";
-import { TimeField } from "./TimeField";
+import { CloseIcon, PauseIcon, PencilIcon, PlayIcon } from "./Icons";
+import { WheelTimeSheet } from "./WheelTimeSheet";
 
-const AGO_CHIPS = [0, 5, 10, 15, 20, 30, 45, 60] as const;
-
-function agoLabel(minutes: number) {
-  if (minutes === 0) return "Just now";
-  if (minutes === 60) return "1 hr ago";
-  return `${minutes}m ago`;
-}
-
-function startFromAgo(minutes: number, now: Date, pausedAt?: Date | null) {
-  const limit = pausedAt && pausedAt.getTime() < now.getTime() ? pausedAt : now;
-  return clampTimerStart(new Date(limit.getTime() - minutes * 60_000), now, pausedAt);
+function contextLine(name: string, last: Block | null, now: Date, running: boolean, elapsedMs: number) {
+  if (running) {
+    const minutes = Math.max(0, Math.floor(elapsedMs / 60_000));
+    if (minutes < 1) return `${name} just started`;
+    if (minutes === 1) return `${name} for 1 m`;
+    return `${name} for ${minutes} m`;
+  }
+  if (!last) return `First ${name} today`;
+  const since = formatSinceLast(new Date(last.endedAt || last.startedAt), now);
+  if (!since || since === "Just now" || since === "Today") return `${name} already logged today`;
+  return `Last ${name} was ${since}`;
 }
 
 export function LiveTimer({
@@ -33,6 +32,7 @@ export function LiveTimer({
   intention,
   busy,
   open,
+  lastBlock,
   onOpen,
   onClose,
   onIntention,
@@ -47,11 +47,9 @@ export function LiveTimer({
   intention: string;
   busy: boolean;
   open: boolean;
-  finishOpen?: boolean;
+  lastBlock: Block | null;
   onOpen: () => void;
   onClose: () => void;
-  onFinishOpen?: () => void;
-  onFinishClose?: () => void;
   onIntention: (value: string) => void;
   onPause: () => void;
   onResume: () => void;
@@ -59,62 +57,13 @@ export function LiveTimer({
   onDiscard: () => void;
   onStartedAt: (startedAt: Date) => void;
 }) {
-  const [mode, setMode] = useState<"timer" | "manual">("timer");
-  const [adjust, setAdjust] = useState<"start" | "duration" | null>(null);
-  const [saveTried, setSaveTried] = useState(false);
-  const [manualMinutes, setManualMinutes] = useState(() => Math.max(1, Math.round(timerElapsedMs(timer, now) / 60_000)));
   const paused = Boolean(timer.pausedAt);
   const elapsed = timerElapsedMs(timer, now);
   const startedAt = new Date(timer.startedAt);
   const pausedAt = timer.pausedAt ? new Date(timer.pausedAt) : null;
   const title = timer.megaTitle || timer.ticktickTitle || timer.activityName;
-  const durationMs = mode === "manual" ? manualMinutes * 60_000 : elapsed;
-  const tooShort = durationMs < 60_000;
-
-  function nudgeStart(deltaMinutes: number) {
-    const next = clampTimerStart(new Date(startedAt.getTime() + deltaMinutes * 60_000), new Date(now), pausedAt);
-    if (next.getTime() === startedAt.getTime()) return;
-    onStartedAt(next);
-  }
-
-  function nudgeDuration(deltaMinutes: number) {
-    if (mode === "manual") {
-      setManualMinutes((value) => Math.max(1, value + deltaMinutes));
-      return;
-    }
-    nudgeStart(-deltaMinutes);
-  }
-
-  function enterManual() {
-    setManualMinutes(Math.max(1, Math.round(elapsed / 60_000)));
-    setMode("manual");
-    if (!paused) onPause();
-  }
-
-  function enterTimer() {
-    setMode("timer");
-    if (paused) onResume();
-  }
-
-  function save() {
-    if (tooShort) {
-      setSaveTried(true);
-      return;
-    }
-    if (mode === "manual") {
-      const endedAt = new Date(startedAt.getTime() + manualMinutes * 60_000);
-      const limit = new Date(now);
-      onFinish({
-        startedAt: startedAt.toISOString(),
-        endedAt: (endedAt.getTime() > limit.getTime() ? limit : endedAt).toISOString(),
-      });
-      return;
-    }
-    onFinish({
-      startedAt: startedAt.toISOString(),
-      endedAt: (pausedAt ?? new Date(now)).toISOString(),
-    });
-  }
+  const [endOverride, setEndOverride] = useState<Date | null>(null);
+  const endedAt = endOverride ?? pausedAt ?? new Date(now);
 
   return (
     <>
@@ -143,353 +92,255 @@ export function LiveTimer({
       </div>
 
       {open ? (
-        <div className="live-sheet-back" role="dialog" aria-label={`${title} timer`}>
-          <div className={`live-sheet${paused ? " paused" : ""}`}>
-            <button className="live-sheet-handle" type="button" onClick={onClose} aria-label="Minimize timer">
-              <i />
-            </button>
-            <div className="live-sheet-top">
-              <button type="button" className="live-sheet-close" onClick={onClose}>
-                Close
-              </button>
-              <span className="live-sheet-kicker">{mode === "manual" ? "Manual" : paused ? "Paused" : "Timing"}</span>
-              <button type="button" className="live-sheet-discard" onClick={onDiscard}>
-                Discard
-              </button>
-            </div>
-
-            <div className="live-sheet-hero">
-              <BlockShape3D shape={timer.shape} color={timer.color} size={84} building={mode === "timer" && !paused} />
-              <div className="live-sheet-name">{title}</div>
-            </div>
-
-            <div className="live-sheet-clock" aria-live="polite">
-              {formatClock(durationMs)}
-            </div>
-
-            {mode === "timer" ? (
-              <button
-                className={`live-play${paused ? " paused" : ""}`}
-                type="button"
-                disabled={busy}
-                onClick={paused ? onResume : onPause}
-                aria-label={paused ? "Resume" : "Pause"}
-              >
-                {paused ? <PlayIcon size={28} /> : <PauseIcon size={28} color="currentColor" />}
-                <span>{paused ? "Resume" : "Pause"}</span>
-              </button>
-            ) : (
-              <p className="live-sheet-manual-lead">Set the start and duration, then save.</p>
-            )}
-
-            <div
-              className="seg compact live-mode-seg"
-              style={{ ["--seg-count" as string]: 2, ["--seg-index" as string]: mode === "timer" ? 0 : 1 }}
-            >
-              <i className="seg-thumb" />
-              <button type="button" className={mode === "timer" ? "on" : ""} onClick={enterTimer}>
-                Timer
-              </button>
-              <button type="button" className={mode === "manual" ? "on" : ""} onClick={enterManual}>
-                Manual
-              </button>
-            </div>
-
-            <div className="live-edit-card">
-              <button className="live-edit-row" type="button" onClick={() => setAdjust("start")}>
-                <span>Start time</span>
-                <b>{formatTime(startedAt)}</b>
-              </button>
-              <div className="live-edit-nudges">
-                <button type="button" disabled={busy} onClick={() => nudgeStart(-5)}>
-                  −5m
-                </button>
-                <button type="button" disabled={busy} onClick={() => nudgeStart(5)}>
-                  +5m
-                </button>
-              </div>
-              <button className="live-edit-row" type="button" onClick={() => setAdjust("duration")}>
-                <span>Duration</span>
-                <b>{formatDuration(durationMs)}</b>
-              </button>
-              <div className="live-edit-nudges">
-                <button type="button" disabled={busy} onClick={() => nudgeDuration(-5)}>
-                  −5m
-                </button>
-                <button type="button" disabled={busy} onClick={() => nudgeDuration(5)}>
-                  +5m
-                </button>
-              </div>
-            </div>
-
-            <label className="intent-live live-sheet-note">
-              <textarea
-                rows={1}
-                value={intention}
-                placeholder="Add a note"
-                aria-label="Add a note"
-                onChange={(event) => onIntention(event.target.value.slice(0, 280))}
-              />
-            </label>
-
-            {saveTried && tooShort ? <p className="live-finish-warn">A saved block needs at least one minute.</p> : null}
-
-            <button className="live-save-btn" type="button" disabled={busy} onClick={save}>
-              Save
-            </button>
-            <button className="live-cancel-btn" type="button" disabled={busy} onClick={onDiscard}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {adjust === "start" ? (
-        <StartAdjustSheet
+        <TimerScreen
+          title={title}
+          shape={timer.shape}
+          color={timer.color}
+          now={now}
+          busy={busy}
+          running
+          paused={paused}
           startedAt={startedAt}
-          now={new Date(now)}
-          pausedAt={pausedAt}
-          onClose={() => setAdjust(null)}
-          onSave={(next) => {
-            onStartedAt(next);
-            setAdjust(null);
+          endedAt={paused || endOverride ? endedAt : null}
+          elapsedMs={elapsed}
+          lastBlock={lastBlock}
+          intention={intention}
+          onClose={onClose}
+          onStart={() => undefined}
+          onPause={onPause}
+          onResume={onResume}
+          onReset={onDiscard}
+          onIntention={onIntention}
+          onStartedAt={onStartedAt}
+          onEndedAt={(next) => {
+            setEndOverride(next);
+            if (!paused) onPause();
           }}
-        />
-      ) : null}
-
-      {adjust === "duration" ? (
-        <DurationAdjustSheet
-          minutes={Math.max(1, Math.round(durationMs / 60_000))}
-          onClose={() => setAdjust(null)}
-          onSave={(minutes) => {
-            if (mode === "manual") setManualMinutes(Math.max(1, minutes));
-            else {
-              const next = clampTimerStart(new Date((pausedAt ?? new Date(now)).getTime() - minutes * 60_000), new Date(now), pausedAt);
-              onStartedAt(next);
-            }
-            setAdjust(null);
-          }}
+          onSave={(times) => onFinish(times)}
         />
       ) : null}
     </>
   );
 }
 
-export function ManualTimerSheet({
-  name,
-  shape,
-  color,
+export function SetupTimerScreen({
+  activity,
+  now,
   busy,
-  defaultMinutes,
+  lastBlock,
   onClose,
+  onStart,
   onSave,
 }: {
-  name: string;
+  activity: Activity;
+  now: number;
+  busy: boolean;
+  lastBlock: Block | null;
+  onClose: () => void;
+  onStart: (intention: string) => void;
+  onSave: (times: { startedAt: string; endedAt: string; intention: string }) => void;
+}) {
+  const [startedAt, setStartedAt] = useState<Date | null>(null);
+  const [endedAt, setEndedAt] = useState<Date | null>(null);
+  const [intention, setIntention] = useState("");
+  const durationMs =
+    startedAt && endedAt ? Math.max(0, endedAt.getTime() - startedAt.getTime()) : 0;
+
+  return (
+    <TimerScreen
+      title={activity.shortName || activity.name}
+      shape={activity.shape}
+      color={activity.color}
+      now={now}
+      busy={busy}
+      running={false}
+      paused={false}
+      startedAt={startedAt}
+      endedAt={endedAt}
+      elapsedMs={durationMs}
+      lastBlock={lastBlock}
+      intention={intention}
+      onClose={onClose}
+      onStart={() => onStart(intention)}
+      onPause={() => undefined}
+      onResume={() => undefined}
+      onReset={() => {
+        setStartedAt(null);
+        setEndedAt(null);
+        setIntention("");
+      }}
+      onIntention={setIntention}
+      onStartedAt={setStartedAt}
+      onEndedAt={setEndedAt}
+      onSave={(times) => onSave({ ...times, intention })}
+    />
+  );
+}
+
+function TimerScreen({
+  title,
+  shape,
+  color,
+  now,
+  busy,
+  running,
+  paused,
+  startedAt,
+  endedAt,
+  elapsedMs,
+  lastBlock,
+  intention,
+  onClose,
+  onStart,
+  onPause,
+  onResume,
+  onReset,
+  onIntention,
+  onStartedAt,
+  onEndedAt,
+  onSave,
+}: {
+  title: string;
   shape: string;
   color: string;
+  now: number;
   busy: boolean;
-  defaultMinutes: number;
+  running: boolean;
+  paused: boolean;
+  startedAt: Date | null;
+  endedAt: Date | null;
+  elapsedMs: number;
+  lastBlock: Block | null;
+  intention: string;
   onClose: () => void;
+  onStart: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onReset: () => void;
+  onIntention: (value: string) => void;
+  onStartedAt: (startedAt: Date) => void;
+  onEndedAt: (endedAt: Date) => void;
   onSave: (times: { startedAt: string; endedAt: string }) => void;
 }) {
-  const now = new Date();
-  const [startedAt, setStartedAt] = useState(() => new Date(now.getTime() - defaultMinutes * 60_000));
-  const [minutes, setMinutes] = useState(defaultMinutes);
-  const [adjust, setAdjust] = useState<"start" | "duration" | null>(null);
-  const durationMs = minutes * 60_000;
-  const tooShort = minutes < 1;
+  const [picker, setPicker] = useState<"start" | "end" | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(Boolean(intention));
+  const clock = formatClockHms(elapsedMs);
+  const manualReady = Boolean(startedAt && endedAt && endedAt.getTime() - startedAt.getTime() >= 60_000);
+  const liveReady = running && elapsedMs >= 60_000;
+  const canSave = manualReady || liveReady;
+  const showClock = running || Boolean(startedAt && endedAt);
+  const action = !running ? "start" : paused ? "resume" : "pause";
 
-  function nudgeStart(deltaMinutes: number) {
-    setStartedAt((value) => clampTimerStart(new Date(value.getTime() + deltaMinutes * 60_000), new Date(), null));
+  function save() {
+    if (!canSave || !startedAt) return;
+    const end = endedAt ?? new Date(now);
+    onSave({ startedAt: startedAt.toISOString(), endedAt: end.toISOString() });
   }
 
   return (
-    <div className="live-sheet-back" role="dialog" aria-label={`Log ${name}`}>
-      <div className="live-sheet">
-        <button className="live-sheet-handle" type="button" onClick={onClose} aria-label="Close">
-          <i />
+    <div className="timer-screen" role="dialog" aria-label={`${title} timer`}>
+      <div className="timer-screen-head">
+        <button className="timer-screen-close" type="button" onClick={onClose} aria-label={running ? "Minimize timer" : "Close"}>
+          <CloseIcon size={18} />
         </button>
-        <div className="live-sheet-top">
-          <button type="button" className="live-sheet-close" onClick={onClose}>
-            Close
-          </button>
-          <span className="live-sheet-kicker">Manual</span>
-          <button type="button" className="live-sheet-discard" onClick={onClose}>
-            Cancel
-          </button>
+        <div className="timer-screen-title">
+          <BlockShape3D shape={shape} color={color} size={28} building={running && !paused} />
+          <span>{title}</span>
         </div>
-        <div className="live-sheet-hero">
-          <BlockShape3D shape={shape} color={color} size={84} />
-          <div className="live-sheet-name">{name}</div>
-        </div>
-        <div className="live-sheet-clock">{formatClock(durationMs)}</div>
-        <p className="live-sheet-manual-lead">Log a block you already finished.</p>
-        <div className="live-edit-card">
-          <button className="live-edit-row" type="button" onClick={() => setAdjust("start")}>
-            <span>Start time</span>
-            <b>{formatTime(startedAt)}</b>
-          </button>
-          <div className="live-edit-nudges">
-            <button type="button" onClick={() => nudgeStart(-5)}>
-              −5m
-            </button>
-            <button type="button" onClick={() => nudgeStart(5)}>
-              +5m
-            </button>
-          </div>
-          <button className="live-edit-row" type="button" onClick={() => setAdjust("duration")}>
-            <span>Duration</span>
-            <b>{formatDuration(durationMs)}</b>
-          </button>
-          <div className="live-edit-nudges">
-            <button type="button" onClick={() => setMinutes((value) => Math.max(1, value - 5))}>
-              −5m
-            </button>
-            <button type="button" onClick={() => setMinutes((value) => value + 5)}>
-              +5m
-            </button>
-          </div>
-        </div>
-        {tooShort ? <p className="live-finish-warn">A saved block needs at least one minute.</p> : null}
-        <button
-          className="live-save-btn"
-          type="button"
-          disabled={busy || tooShort}
-          onClick={() =>
-            onSave({
-              startedAt: startedAt.toISOString(),
-              endedAt: new Date(startedAt.getTime() + minutes * 60_000).toISOString(),
-            })
-          }
-        >
-          Save
-        </button>
-        <button className="live-cancel-btn" type="button" onClick={onClose}>
-          Cancel
-        </button>
+        <span className="timer-screen-close" aria-hidden="true" />
       </div>
-      {adjust === "start" ? (
-        <StartAdjustSheet
-          startedAt={startedAt}
-          now={new Date()}
-          pausedAt={null}
-          onClose={() => setAdjust(null)}
-          onSave={(next) => {
-            setStartedAt(next);
-            setAdjust(null);
-          }}
-        />
-      ) : null}
-      {adjust === "duration" ? (
-        <DurationAdjustSheet
-          minutes={minutes}
-          onClose={() => setAdjust(null)}
-          onSave={(next) => {
-            setMinutes(Math.max(1, next));
-            setAdjust(null);
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
 
-function StartAdjustSheet({
-  startedAt,
-  now,
-  pausedAt,
-  onClose,
-  onSave,
-}: {
-  startedAt: Date;
-  now: Date;
-  pausedAt: Date | null;
-  onClose: () => void;
-  onSave: (next: Date) => void;
-}) {
-  const [draft, setDraft] = useState(startedAt);
-  const [exact, setExact] = useState(false);
-  const limit = pausedAt && pausedAt.getTime() < now.getTime() ? pausedAt : now;
-  const ago = Math.max(0, Math.round((limit.getTime() - draft.getTime()) / 60_000));
+      <button className="timer-time-row" type="button" onClick={() => setPicker("start")}>
+        <span>Start Time</span>
+        <b>{startedAt ? formatStartLabel(startedAt, new Date(now)) : "Set time"}</b>
+      </button>
+      <button className="timer-time-row" type="button" onClick={() => setPicker("end")}>
+        <span>End Time</span>
+        <b>{running && !paused && !endedAt ? "Running…" : endedAt ? formatStartLabel(endedAt, new Date(now)) : "Set time"}</b>
+      </button>
 
-  return (
-    <div className="wheel-back live-adjust-back" role="dialog" aria-label="Adjust start time">
-      <div className="wheel-sheet live-adjust-sheet">
-        <div className="wheel-head">
-          <button type="button" className="wheel-cancel" onClick={onClose}>
-            Cancel
-          </button>
-          <div className="wheel-title">When did this start?</div>
-          <button type="button" className="wheel-done" onClick={() => onSave(draft)}>
-            Done
-          </button>
-        </div>
-        <p className="live-adjust-lead">{formatStartedAgo(draft, limit)}</p>
-        <div className="live-ago-grid">
-          {AGO_CHIPS.map((minutes) => (
-            <button
-              key={minutes}
-              type="button"
-              className={ago === minutes ? "on" : ""}
-              onClick={() => setDraft(startFromAgo(minutes, now, pausedAt))}
-            >
-              {agoLabel(minutes)}
-            </button>
-          ))}
-        </div>
-        {exact ? (
-          <div className="live-exact">
-            <TimeField label="Exact start" value={draft} onChange={setDraft} max={limit} />
+      <div className="timer-screen-stage">
+        {showClock ? (
+          <div className="timer-hms" aria-live="polite">
+            <div>
+              <b>{clock.hours}</b>
+              <span>Hours</span>
+            </div>
+            <i>:</i>
+            <div>
+              <b>{clock.minutes}</b>
+              <span>Min</span>
+            </div>
+            <i>:</i>
+            <div>
+              <b>{clock.seconds}</b>
+              <span>Sec</span>
+            </div>
           </div>
         ) : (
-          <button className="live-exact-toggle" type="button" onClick={() => setExact(true)}>
-            Set exact time
-          </button>
+          <p className="timer-context">{contextLine(title, lastBlock, new Date(now), false, 0)}</p>
         )}
-      </div>
-    </div>
-  );
-}
 
-function DurationAdjustSheet({
-  minutes,
-  onClose,
-  onSave,
-}: {
-  minutes: number;
-  onClose: () => void;
-  onSave: (minutes: number) => void;
-}) {
-  const [draft, setDraft] = useState(minutes);
-  return (
-    <div className="wheel-back live-adjust-back" role="dialog" aria-label="Adjust duration">
-      <div className="wheel-sheet live-adjust-sheet">
-        <div className="wheel-head">
-          <button type="button" className="wheel-cancel" onClick={onClose}>
-            Cancel
-          </button>
-          <div className="wheel-title">How long?</div>
-          <button type="button" className="wheel-done" onClick={() => onSave(draft)}>
-            Done
-          </button>
-        </div>
-        <p className="live-adjust-lead">{formatDuration(draft * 60_000)}</p>
-        <div className="live-ago-grid compact">
-          {[15, 30, 45, 60, 90, 120].map((value) => (
-            <button key={value} type="button" className={draft === value ? "on" : ""} onClick={() => setDraft(value)}>
-              {value}m
+        <button
+          className="timer-orb"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (action === "start") onStart();
+            else if (action === "resume") onResume();
+            else onPause();
+          }}
+          aria-label={action === "start" ? "Start" : action === "resume" ? "Resume" : "Pause"}
+        >
+          <span className="timer-orb-ring" />
+          <span className="timer-orb-core">
+            {action === "pause" ? <PauseIcon size={28} color="currentColor" /> : <PlayIcon size={28} />}
+            <em>{action === "start" ? "Start" : action === "resume" ? "Resume" : "Pause"}</em>
+          </span>
+        </button>
+
+        {running || startedAt || endedAt ? (
+          <div className="timer-secondary">
+            <button type="button" onClick={onReset}>
+              Reset
             </button>
-          ))}
-        </div>
-        <div className="live-nudges">
-          <button type="button" onClick={() => setDraft((value) => Math.max(1, value - 5))}>
-            −5m
-          </button>
-          <button type="button" onClick={() => setDraft((value) => value + 5)}>
-            +5m
-          </button>
-        </div>
+            <button type="button" onClick={() => setDetailsOpen((value) => !value)}>
+              <PencilIcon size={14} />
+              Add Details
+            </button>
+          </div>
+        ) : null}
+
+        {detailsOpen ? (
+          <label className="timer-details">
+            <textarea
+              rows={2}
+              value={intention}
+              placeholder="Add a note"
+              aria-label="Add Details"
+              onChange={(event) => onIntention(event.target.value.slice(0, 280))}
+            />
+          </label>
+        ) : null}
       </div>
+
+      <button className={`timer-save${canSave ? " on" : ""}`} type="button" disabled={busy || !canSave} onClick={save}>
+        Save
+      </button>
+
+      {picker ? (
+        <WheelTimeSheet
+          title={picker === "start" ? "Start time" : "End time"}
+          value={picker === "start" ? startedAt ?? new Date(now) : endedAt ?? new Date(now)}
+          max={new Date(now)}
+          onClose={() => setPicker(null)}
+          onSave={(next) => {
+            if (picker === "start") onStartedAt(next);
+            else onEndedAt(next);
+            setPicker(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
