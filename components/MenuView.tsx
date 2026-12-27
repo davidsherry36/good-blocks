@@ -5,7 +5,6 @@ import { CATEGORIES } from "@/lib/catalog";
 import type { Activity, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ShapeCustomizer } from "./ShapeCustomizer";
-import { StoneFinishToggle } from "./StoneFinish";
 import { TickTickSettings } from "./TickTickSettings";
 
 export function MenuView({
@@ -52,12 +51,6 @@ export function MenuView({
     <div className="screen">
       <div className="page-hdr">
         <div className="page-title">Menu</div>
-      </div>
-
-      <div className="menu-card">
-        <h2>Stone finish</h2>
-        <p>Polished mineral tablets, or Earth river stones.</p>
-        <StoneFinishToggle />
       </div>
 
       <div className="menu-card">

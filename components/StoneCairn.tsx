@@ -1,7 +1,6 @@
 "use client";
 
-import { resolveStoneId, stoneArt, stoneSrc, type StoneFinish } from "@/lib/stones";
-import { useStoneFinish } from "./StoneFinish";
+import { resolveStoneId, stoneArt, stoneSrc } from "@/lib/stones";
 
 type Point = { x: number; y: number };
 
@@ -31,7 +30,7 @@ function heightAt(x: number, line: Point[]): number | null {
   return null;
 }
 
-function layout(pieces: CairnPiece[], finish: StoneFinish, bounds: { width: number; height: number }, seed = 0) {
+function layout(pieces: CairnPiece[], bounds: { width: number; height: number }, seed = 0) {
   if (pieces.length === 0 || bounds.width <= 0 || bounds.height <= 0) {
     return { ceiling: 0, placements: [] as Placement[] };
   }
@@ -44,7 +43,7 @@ function layout(pieces: CairnPiece[], finish: StoneFinish, bounds: { width: numb
 
   pieces.forEach((piece, index) => {
     const id = resolveStoneId(piece.stone);
-    const art = stoneArt(id, finish);
+    const art = stoneArt(id);
     const slot = index === 0 ? 0 : 1 + ((index - 1) % 7 + Math.abs(seed % 7)) % 7;
     const width = baseWidth * widths[Math.min(index, widths.length - 1)]!;
     const height = (width * art.height) / art.width;
@@ -76,7 +75,7 @@ function layout(pieces: CairnPiece[], finish: StoneFinish, bounds: { width: numb
     }
     const placedTop = top.map((point) => ({ x: point.x, y: point.y + y }));
     ceiling = Math.min(ceiling, ...placedTop.map((point) => point.y), y - height / 2);
-    layers.push({ x, y, width, height, angle, top: placedTop, id: piece.id, label: piece.label, src: stoneSrc(id, finish) });
+    layers.push({ x, y, width, height, angle, top: placedTop, id: piece.id, label: piece.label, src: stoneSrc(id) });
   });
 
   const scale = Math.min(1, bounds.height / Math.max(1, -ceiling + 4));
@@ -110,11 +109,10 @@ export function StoneCairn({
   selectedId?: string | null;
   onSelect?: (id: string) => void;
 }) {
-  const { finish } = useStoneFinish();
-  const probe = layout(pieces, finish, { width, height: 8000 }, seed);
+  const probe = layout(pieces, { width, height: 8000 }, seed);
   const natural = Math.max(96, Math.ceil(-probe.ceiling + 14));
   const boxH = height ?? natural;
-  const placed = layout(pieces, finish, { width, height: boxH }, seed).placements;
+  const placed = layout(pieces, { width, height: boxH }, seed).placements;
   const unit = placed[0]?.width ?? 0;
 
   return (

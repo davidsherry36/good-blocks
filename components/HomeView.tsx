@@ -1,43 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CATEGORY_BY_ID, defaultMinutesFor } from "@/lib/catalog";
 import {
   formatBannerDate,
   formatClock,
-  formatClockHms,
   formatDuration,
   sameDay,
   tileLastLabel,
   timerElapsedMs,
   blockDurationMs,
 } from "@/lib/time";
-import type { Activity, AppState, Block, Timer } from "@/lib/types";
+import type { Activity, AppState, Block } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
-import { ChevronIcon, GearIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
+import { ChevronIcon, GearIcon, PauseIcon } from "./Icons";
 import { CoachCard } from "./CoachCard";
-import { StoneFinishToggle } from "./StoneFinish";
 import { TellGoodBlocks } from "./TellGoodBlocks";
-import { TimeField } from "./TimeField";
 import { TodayStack } from "./TodayStack";
 
 export function HomeView({
   state,
   now,
-  intention,
   busy,
-  onIntention,
   onOpenMenu,
   onEditPins,
   onOpenAdd,
   onOpenTickTick,
   onStart,
   onStartSuggested,
-  onPause,
-  onResume,
-  onStop,
-  onDiscard,
-  onStartedAt,
   onQuickSave,
   onAddAndLog,
   onRememberPhrase,
@@ -51,20 +41,13 @@ export function HomeView({
 }: {
   state: AppState;
   now: number;
-  intention: string;
   busy: boolean;
-  onIntention: (value: string) => void;
   onOpenMenu: () => void;
   onEditPins: () => void;
   onOpenAdd: () => void;
   onOpenTickTick: () => void;
   onStart: (activity: Activity) => void;
   onStartSuggested: (activity: Activity, minutes: number) => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
-  onDiscard: () => void;
-  onStartedAt: (startedAt: Date) => void;
   onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
   onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string; category?: "body" | "people" | "craft" | "wealth"; stoneId?: string }) => void;
   onRememberPhrase: (phrase: string, activityId: string) => Promise<void> | void;
@@ -117,20 +100,6 @@ export function HomeView({
         </div>
       </div>
 
-      {state.timer ? (
-        <LiveCard
-          timer={state.timer}
-          now={now}
-          intention={intention}
-          onIntention={onIntention}
-          onPause={onPause}
-          onResume={onResume}
-          onStop={onStop}
-          onDiscard={onDiscard}
-          onStartedAt={onStartedAt}
-        />
-      ) : null}
-
       <TellGoodBlocks
         activities={state.activities}
         aliases={state.aliases ?? []}
@@ -146,7 +115,6 @@ export function HomeView({
       <div className="sec">
         <div className="h"><em>Pinned</em>{pinned.length > 0 ? ` · ${pinned.length}` : ""}</div>
         <div className="sec-actions">
-          <StoneFinishToggle quiet />
           <button className="e" type="button" onClick={onEditPins}>
             Good Blocks
           </button>
@@ -292,131 +260,6 @@ export function HomeView({
           <span className="all-chevron">
             <ChevronIcon dir="right" size={16} />
           </span>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function LiveCard({
-  timer,
-  now,
-  intention,
-  onIntention,
-  onPause,
-  onResume,
-  onStop,
-  onDiscard,
-  onStartedAt,
-}: {
-  timer: Timer;
-  now: number;
-  intention: string;
-  onIntention: (value: string) => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
-  onDiscard: () => void;
-  onStartedAt: (startedAt: Date) => void;
-}) {
-  const color = { color: timer.color, tint: "#F6F4EF", ink: "#1C1917" };
-  const elapsed = timerElapsedMs(timer, now);
-  const clock = formatClockHms(elapsed);
-  const paused = Boolean(timer.pausedAt);
-  const targetMs = timer.targetMinutes ? timer.targetMinutes * 60_000 : null;
-  const progress = targetMs ? Math.min(100, (elapsed / targetMs) * 100) : 0;
-  const area = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const node = area.current;
-    if (!node) return;
-    node.style.height = "auto";
-    node.style.height = `${node.scrollHeight}px`;
-  }, [intention]);
-
-  return (
-    <div
-      className={`live${paused ? " paused" : ""}`}
-      id="live-timer"
-      style={{
-        ["--wash" as string]: color.tint,
-        ["--pigment" as string]: color.color,
-        ["--pigment-ink" as string]: color.ink,
-      }}
-    >
-      <div className="row1">
-        <div className="circ">
-          <BlockShape3D shape={timer.shape} color={timer.color} size={104} building={!paused} />
-        </div>
-        <div>
-          <div className="nm">{timer.megaTitle || timer.ticktickTitle || timer.activityName}</div>
-          <div className="sub">
-            <i className="pearl-dot" />
-            {paused ? "Paused" : "Logging now"}
-            {timer.megaTitle || timer.ticktickTitle ? ` · ${timer.activityName}` : ""}
-            {timer.targetMinutes ? ` · ${timer.targetMinutes}m target` : " · Open"}
-          </div>
-        </div>
-      </div>
-      <div className="live-clock" aria-live="polite">
-        <div>
-          <b>{clock.hours}</b>
-          <span>HOURS</span>
-        </div>
-        <i>:</i>
-        <div>
-          <b>{clock.minutes}</b>
-          <span>MIN</span>
-        </div>
-        <i>:</i>
-        <div>
-          <b>{clock.seconds}</b>
-          <span>SEC</span>
-        </div>
-      </div>
-      <label className="intent-live">
-        <textarea
-          ref={area}
-          rows={1}
-          value={intention}
-          placeholder="Add Details"
-          aria-label="Add Details"
-          onChange={(event) => onIntention(event.target.value.slice(0, 280))}
-        />
-      </label>
-      {targetMs ? (
-        <div className="prog" aria-hidden="true">
-          <b style={{ width: `${progress}%` }} />
-        </div>
-      ) : null}
-      <div className="live-btns">
-        <TimeField
-          label="Start Time"
-          value={new Date(timer.startedAt)}
-          onChange={onStartedAt}
-          max={new Date(now)}
-        />
-        <button className="stop" type="button" onClick={onStop}>
-          <span className="stop-hw">
-            <StopIcon color="#fff8ea" />
-          </span>
-          Stop & Save
-        </button>
-      </div>
-      <div className="live-quiet">
-        {paused ? (
-          <button type="button" onClick={onResume}>
-            <PlayIcon size={12} />
-            Resume
-          </button>
-        ) : (
-          <button type="button" onClick={onPause}>
-            <PauseIcon color="currentColor" />
-            Pause
-          </button>
-        )}
-        <button className="discard" type="button" onClick={onDiscard}>
-          Discard
         </button>
       </div>
     </div>

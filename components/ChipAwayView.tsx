@@ -117,7 +117,7 @@ export function ChipAwayView({
             ) : (
               <button className="pill-btn" type="button" disabled={busy} onClick={onPause}>Pause</button>
             )}
-            <button className="pill-btn lime" type="button" disabled={busy} onClick={onStop}>Stop &amp; save</button>
+            <button className="pill-btn lime" type="button" disabled={busy} onClick={onStop}>Finish &amp; save</button>
           </div>
         </div>
       ) : (
