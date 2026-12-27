@@ -224,6 +224,16 @@ export function ReportsIcon({ size = 24 }: IconProps) {
   );
 }
 
+export function ChipIcon({ size = 24 }: IconProps) {
+  return (
+    <Svg size={size}>
+      <Fill d="M6 15.5c0-3.2 2.4-6.2 6-6.2s6 3 6 6.2-2.4 4.3-6 4.3-6-1.1-6-4.3z" />
+      <path d="M8.2 14.8c.5-2.2 2-3.8 3.8-3.8s3.3 1.6 3.8 3.8" />
+      <path d="M15.6 6.2 18.8 3M16.8 8.4l3.4-1.2" />
+    </Svg>
+  );
+}
+
 export function MegaIcon({ size = 24 }: IconProps) {
   return (
     <Svg size={size}>

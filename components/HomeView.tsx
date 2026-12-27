@@ -30,6 +30,7 @@ export function HomeView({
   onOpenMenu,
   onEditPins,
   onOpenAdd,
+  onOpenChip,
   onOpenTickTick,
   onStart,
   onStartSuggested,
@@ -57,6 +58,7 @@ export function HomeView({
   onOpenMenu: () => void;
   onEditPins: () => void;
   onOpenAdd: () => void;
+  onOpenChip: () => void;
   onOpenTickTick: () => void;
   onStart: (activity: Activity) => void;
   onStartSuggested: (activity: Activity, minutes: number) => void;
@@ -116,6 +118,10 @@ export function HomeView({
           ))}
         </div>
       </div>
+
+      <button className="chip-home" type="button" onClick={onOpenChip}>
+        Chip away
+      </button>
 
       {state.timer ? (
         <LiveCard

@@ -6,6 +6,7 @@ import {
   promoteMegaStone,
   sealMegaStone,
   startMegaChip,
+  startQuickChip,
   toggleMegaMilestone,
 } from "@/lib/server/mega";
 import { asId, asString, fail, json, ownerKey, readJson, rejectCrossSite, requireViewer } from "@/lib/server/guard";
@@ -41,6 +42,14 @@ export async function POST(request: Request) {
       if (!title || !kind) return json({ error: "Add a title and choose Creative or Community." }, 400);
       const id = await createMegaStone(owner, { title, kind, horizon, targetDate, aim });
       return json({ ok: true, id, board: await listMegaBoard(owner) });
+    }
+
+    if (action === "chip-quick") {
+      const note = asString(body.note ?? "", 140) ?? "";
+      const result = await startQuickChip(owner, note);
+      if (result === "missing") return json({ error: "A carving session could not start." }, 404);
+      if (result === "busy") return json({ error: "A block is already timing.", code: "timer_active" }, 409);
+      return json({ ok: true });
     }
 
     const id = asId(body.id);

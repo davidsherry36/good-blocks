@@ -10,8 +10,9 @@ import { AddSheet } from "./AddSheet";
 import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
-import { HomeIcon, LogIcon, MegaIcon, MenuIcon, ReportsIcon } from "./Icons";
+import { ChipIcon, HomeIcon, LogIcon, MegaIcon, MenuIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
+import { ChipAwayView } from "./ChipAwayView";
 import { ManifestoView } from "./ManifestoView";
 import { MegaStonesView } from "./MegaStonesView";
 import { MenuView } from "./MenuView";
@@ -24,7 +25,7 @@ import type { TickTickTask } from "@/lib/ticktick";
 import { StoneFinishProvider } from "./StoneFinish";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
 
-type Tab = "home" | "log" | "mega" | "reports" | "menu" | "manifesto";
+type Tab = "home" | "log" | "chip" | "mega" | "reports" | "menu" | "manifesto";
 
 let clockMs = 0;
 let clockTimer: number | null = null;
@@ -74,6 +75,7 @@ export function GoodBlocksApp() {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
+  const [chipFocus, setChipFocus] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"add" | "pins" | "walk" | "ticktick" | null>(null);
   const [notePrompt, setNotePrompt] = useState<{
     id: string;
@@ -340,6 +342,7 @@ export function GoodBlocksApp() {
               setLogActivityId(null);
               setSheet("add");
             }}
+            onOpenChip={() => setTab("chip")}
             onOpenTickTick={() => {
               setActionError(null);
               setSheet("ticktick");
@@ -458,25 +461,59 @@ export function GoodBlocksApp() {
           />
         ) : null}
         {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} /> : null}
+        {tab === "chip" ? (
+          <ChipAwayView
+            timer={state.timer}
+            now={now}
+            note={intention}
+            busy={busy}
+            focusId={chipFocus}
+            onNote={(value) => {
+              intentionDirty.current = true;
+              setIntention(value);
+            }}
+            onStartMega={async (megaId, title) => {
+              setBusy(true);
+              try {
+                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip", id: megaId }) });
+                intentionDirty.current = false;
+                await refresh();
+              } catch (error) {
+                const err = error as Error & { code?: string };
+                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || `Could not start ${title}.`);
+                throw error;
+              } finally {
+                setBusy(false);
+              }
+            }}
+            onStartQuick={async (note) => {
+              setBusy(true);
+              try {
+                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip-quick", note }) });
+                intentionDirty.current = false;
+                await refresh();
+              } catch (error) {
+                const err = error as Error & { code?: string };
+                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || "Could not start carving.");
+                throw error;
+              } finally {
+                setBusy(false);
+              }
+            }}
+            onPause={() => void run(async () => { await api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }); })}
+            onResume={() => void run(async () => { await api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }); })}
+            onStop={() => void finishTimer()}
+          />
+        ) : null}
         {tab === "mega" ? (
           <MegaStonesView
             busy={busy}
             onLogged={async () => {
               await refresh();
             }}
-            onChip={async (megaId, title) => {
-              try {
-                setBusy(true);
-                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip", id: megaId }) });
-                setTab("home");
-                await refresh();
-                window.setTimeout(() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
-              } catch (error) {
-                const err = error as Error & { code?: string };
-                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || `Could not start ${title}.`);
-              } finally {
-                setBusy(false);
-              }
+            onChip={(megaId) => {
+              setChipFocus(megaId);
+              setTab("chip");
             }}
           />
         ) : null}
@@ -563,13 +600,14 @@ export function GoodBlocksApp() {
         <nav
           className="tabbar"
           aria-label="Main"
-          style={{ ["--tab-index" as string]: ["home", "log", "mega", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
+          style={{ ["--tab-index" as string]: ["home", "log", "chip", "mega", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
         >
           <i className="tab-thumb" />
           {(
             [
               ["home", "Home", HomeIcon],
               ["log", "Log", LogIcon],
+              ["chip", "Chip", ChipIcon],
               ["mega", "Mega", MegaIcon],
               ["reports", "Reports", ReportsIcon],
               ["menu", "Menu", MenuIcon],

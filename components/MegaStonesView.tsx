@@ -21,7 +21,7 @@ export function MegaStonesView({
   onLogged,
 }: {
   busy: boolean;
-  onChip: (megaId: string, title: string) => Promise<void>;
+  onChip: (megaId: string, title: string) => void;
   onLogged: () => Promise<void>;
 }) {
   const [board, setBoard] = useState<MegaBoard | null>(null);
@@ -157,7 +157,7 @@ export function MegaStonesView({
                   className="pill-btn lime"
                   type="button"
                   disabled={locked}
-                  onClick={() => void onChip(stone.id, stone.title)}
+                  onClick={() => onChip(stone.id, stone.title)}
                 >
                   Chip away
                 </button>
@@ -237,15 +237,16 @@ export function MegaStonesView({
       </section>
 
       <section className="mega-section">
-        <h2>Future &amp; Community Ideas</h2>
+        <h2>Loose Ideas</h2>
+        <p className="mega-lead">Sparks, not started yet.</p>
         {board?.ideas.length ? (
           board.ideas.map((stone) => (
             <article key={stone.id} className="mega-idea">
-              <StoneMark stone={stone.stoneId} width={48} />
+              <StoneMark stone={stone.stoneId} width={40} />
               <span>
                 <b>{stone.title}</b>
                 <small>
-                  {stone.kind === "community" ? "Community" : "Creative"}
+                  Loose idea · {stone.kind === "community" ? "Community" : "Creative"}
                   {stone.horizon ? ` · ${stone.horizon}` : ""}
                 </small>
               </span>
@@ -261,13 +262,14 @@ export function MegaStonesView({
 
       {board?.sealed.length ? (
         <section className="mega-section">
-          <h2>Sealed</h2>
+          <h2>Carved</h2>
           <div className="mega-sealed">
             {board.sealed.map((stone) => (
               <div key={stone.id} className="mega-monument">
-                <StoneMark stone={stone.stoneId} width={64} />
+                <StoneMark stone={stone.stoneId} width={88} />
                 <b>{stone.title}</b>
-                <small>{stone.minutes} min</small>
+                {stone.aim ? <em>{stone.aim}</em> : null}
+                <small>Carved{stone.minutes ? ` · ${stone.minutes} min` : ""}</small>
               </div>
             ))}
           </div>

@@ -28,12 +28,12 @@ const STARTERS: {
 }[] = [
   {
     seedKey: "holiday-gift-mom",
-    title: "3-Month Holiday Gift for Mom",
+    title: "AFS book",
     kind: "creative",
-    status: "active",
+    status: "sealed",
     horizon: "3 months",
-    aim: "Make the gift across the season, one session at a time.",
-    stoneId: "make",
+    aim: "A book we made about Mom — 3-month holiday gift",
+    stoneId: "read",
   },
   {
     seedKey: "pasta-night-1",
@@ -87,8 +87,8 @@ export async function ensureMegaSeed(owner: string): Promise<void> {
     if (again[0]) return;
     for (const starter of STARTERS) {
       await query(
-        `insert into mega_stones (id, owner, user_id, title, kind, status, horizon, aim, stone_id, seed_key)
-         values ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9)
+        `insert into mega_stones (id, owner, user_id, title, kind, status, horizon, aim, stone_id, seed_key, sealed_at)
+         values ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, case when $5 = 'sealed' then now() else null end)
          on conflict do nothing`,
         [randomUUID(), owner, starter.title, starter.kind, starter.status, starter.horizon, starter.aim, starter.stoneId, starter.seedKey],
       );
@@ -253,6 +253,12 @@ export async function logMegaSession(
   await sql("update blocks set mega_stone_id = $3 where owner = $1 and id = $2", [owner, created.id, megaId]);
   await recordMegaSession(owner, megaId, { minutes, note, blockId: created.id, startedAt });
   return "saved";
+}
+
+export async function startQuickChip(owner: string, note: string): Promise<"started" | "missing" | "busy"> {
+  const activityId = await activityForMega(owner, "creative");
+  if (!activityId) return "missing";
+  return startTimer(owner, activityId, null, note || "Quick carve", null, null);
 }
 
 export async function startMegaChip(owner: string, megaId: string): Promise<"started" | "missing" | "busy"> {
