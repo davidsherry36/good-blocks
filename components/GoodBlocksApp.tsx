@@ -9,7 +9,7 @@ import { AddSheet } from "./AddSheet";
 import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
-import { LiveTimer, ManualTimerSheet } from "./LiveTimer";
+import { LiveTimer, SetupTimerScreen } from "./LiveTimer";
 import { HomeIcon, MegaIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
 import { ManifestoView } from "./ManifestoView";
@@ -75,7 +75,7 @@ export function GoodBlocksApp() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
   const [sheet, setSheet] = useState<"add" | "pins" | "walk" | "ticktick" | null>(null);
-  const [manualActivity, setManualActivity] = useState<Activity | null>(null);
+  const [setupActivity, setSetupActivity] = useState<Activity | null>(null);
   const [notePrompt, setNotePrompt] = useState<{
     id: string;
     name: string;
@@ -291,6 +291,7 @@ export function GoodBlocksApp() {
       });
       intentionDirty.current = false;
       setSheet(null);
+      setSetupActivity(null);
       setTab("home");
       setTimerOpen(true);
       playStoneTap();
@@ -348,14 +349,13 @@ export function GoodBlocksApp() {
               setSheet("add");
             }}
             busy={busy}
-            onStart={(activity) =>
-              startActivity(
-                activity.id,
-                targetFromMinutes(defaultMinutesFor(activity.slug)) ?? defaultMinutesFor(activity.slug),
-                "",
-                activity.shortName,
-              )
-            }
+            onStart={(activity) => {
+              if (state.timer) {
+                setTimerOpen(true);
+                return;
+              }
+              setSetupActivity(activity);
+            }}
             onStartSuggested={(activity, minutes) =>
               startActivity(
                 activity.id,
@@ -369,7 +369,7 @@ export function GoodBlocksApp() {
                 setTimerOpen(true);
                 return;
               }
-              setManualActivity(activity);
+              setSetupActivity(activity);
             }}
             intentions={intentions}
             onActivateIntention={(activity) =>
@@ -563,6 +563,7 @@ export function GoodBlocksApp() {
             intention={intention}
             busy={busy}
             open={timerOpen}
+            lastBlock={state.blocks.find((block) => block.activityId === timer.activityId) ?? null}
             onOpen={() => setTimerOpen(true)}
             onClose={() => setTimerOpen(false)}
             onIntention={(value) => {
@@ -584,16 +585,24 @@ export function GoodBlocksApp() {
           />
         ) : null}
 
-        {manualActivity && !timer ? (
-          <ManualTimerSheet
-            name={manualActivity.shortName || manualActivity.name}
-            shape={manualActivity.shape}
-            color={manualActivity.color}
+        {setupActivity && !timer ? (
+          <SetupTimerScreen
+            activity={setupActivity}
+            now={now}
             busy={busy}
-            defaultMinutes={defaultMinutesFor(manualActivity.slug)}
-            onClose={() => setManualActivity(null)}
+            lastBlock={state.blocks.find((block) => block.activityId === setupActivity.id) ?? null}
+            onClose={() => setSetupActivity(null)}
+            onStart={(note) => {
+              const activity = setupActivity;
+              void startActivity(
+                activity.id,
+                targetFromMinutes(defaultMinutesFor(activity.slug)) ?? defaultMinutesFor(activity.slug),
+                note,
+                activity.shortName,
+              );
+            }}
             onSave={(times) => {
-              const activity = manualActivity;
+              const activity = setupActivity;
               void run(async () => {
                 const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
                   method: "POST",
@@ -601,10 +610,10 @@ export function GoodBlocksApp() {
                     activityId: activity.id,
                     startedAt: times.startedAt,
                     endedAt: times.endedAt,
-                    intention: "",
+                    intention: times.intention,
                   }),
                 });
-                setManualActivity(null);
+                setSetupActivity(null);
                 maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
               }, "Block logged");
             }}
