@@ -1,7 +1,6 @@
 "use client";
 
 import { resolveStoneId, stoneArt, stoneSrc } from "@/lib/stones";
-import { useStoneFinish } from "./StoneFinish";
 
 export function StoneMark({
   stone,
@@ -16,16 +15,15 @@ export function StoneMark({
   building?: boolean;
   shadow?: boolean;
 }) {
-  const { finish } = useStoneFinish();
   const id = resolveStoneId(stone);
-  const art = stoneArt(id, finish);
+  const art = stoneArt(id);
   const w = width ?? size;
   const h = Math.round(w * (art.height / art.width));
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className={`stone-mark${building ? " building" : ""}`}
-      src={stoneSrc(id, finish)}
+      src={stoneSrc(id)}
       alt=""
       width={w}
       height={h}

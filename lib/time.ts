@@ -146,6 +146,25 @@ export function formatStartLabel(date: Date, now = new Date()): string {
   return `${day}, ${time}`;
 }
 
+export function formatStartedAgo(startedAt: Date, now = new Date()): string {
+  const minutes = Math.max(0, Math.round((now.getTime() - startedAt.getTime()) / 60_000));
+  if (minutes < 1) return "Started just now";
+  if (minutes === 1) return "Started 1 min ago";
+  if (minutes < 60) return `Started ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (rest === 0) return hours === 1 ? "Started 1 hr ago" : `Started ${hours} hr ago`;
+  return hours === 1 ? `Started 1 hr ${rest} min ago` : `Started ${hours} hr ${rest} min ago`;
+}
+
+export function clampTimerStart(startedAt: Date, now: Date, pausedAt?: Date | null): Date {
+  const limit = pausedAt && pausedAt.getTime() < now.getTime() ? pausedAt : now;
+  const earliest = new Date(limit.getTime() - 24 * 60 * 60_000);
+  if (startedAt.getTime() > limit.getTime()) return new Date(limit);
+  if (startedAt.getTime() < earliest.getTime()) return earliest;
+  return startedAt;
+}
+
 export function toDateTimeLocal(date: Date): string {
   return `${toDateInput(date)}T${toTimeInput(date)}`;
 }
