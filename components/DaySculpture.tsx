@@ -174,13 +174,7 @@ export function DaySculpture({
             </button>
           ) : null}
         </div>
-      ) : intentions.length > 0 ? (
-        <p className="day-sculpture-hint">Outlined pieces are plans. Tap one to start it.</p>
-      ) : pieces.length > 0 ? (
-        <p className="day-sculpture-hint">Tap a piece to read it.</p>
-      ) : (
-        <p className="day-sculpture-hint">The tray is waiting for the first block.</p>
-      )}
+      ) : null}
     </div>
   );
 }

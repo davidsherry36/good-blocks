@@ -207,6 +207,19 @@ export function lastDoneLabel(last: Date | null, now: Date): string {
   return `${days}d ago`;
 }
 
+export function formatSinceLast(last: Date | null, now: Date): string {
+  if (!last) return "";
+  const minutes = Math.max(0, Math.round((now.getTime() - last.getTime()) / 60_000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24 && sameDay(last, now)) return `${hours}h ago`;
+  if (calendarDaysAgo(last, now) === 1) return "Yesterday";
+  const days = calendarDaysAgo(last, now);
+  if (days < 7) return `${days}d ago`;
+  return formatShortDate(last);
+}
+
 export function tileLastLabel(opts: {
   running: boolean;
   paused: boolean;

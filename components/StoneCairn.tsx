@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { playStoneLand } from "@/lib/stone-feel";
 import { resolveStoneId, stoneArt, stoneSrc } from "@/lib/stones";
 
 type Point = { x: number; y: number };
@@ -114,6 +116,12 @@ export function StoneCairn({
   const boxH = height ?? natural;
   const placed = layout(pieces, { width, height: boxH }, seed).placements;
   const unit = placed[0]?.width ?? 0;
+  const seen = useRef(pieces.length);
+
+  useEffect(() => {
+    if (pieces.length > seen.current) playStoneLand();
+    seen.current = pieces.length;
+  }, [pieces.length]);
 
   return (
     <div className="stone-cairn" style={{ width, maxWidth: "100%", height: boxH }}>
@@ -138,7 +146,7 @@ export function StoneCairn({
         };
         if (!onSelect) {
           return (
-            <span key={piece.id} className="stone-cairn-piece" style={style}>
+            <span key={piece.id} className={`stone-cairn-piece${index === placed.length - 1 ? " settle" : ""}`} style={style}>
               {body}
             </span>
           );
@@ -147,7 +155,7 @@ export function StoneCairn({
           <button
             key={piece.id}
             type="button"
-            className={`stone-cairn-piece${selectedId === piece.id ? " on" : ""}`}
+            className={`stone-cairn-piece${selectedId === piece.id ? " on" : ""}${index === placed.length - 1 ? " settle" : ""}`}
             style={style}
             aria-label={piece.label}
             onClick={() => onSelect(piece.id)}

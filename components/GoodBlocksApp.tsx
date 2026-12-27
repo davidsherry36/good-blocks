@@ -10,7 +10,7 @@ import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
 import { LiveTimer } from "./LiveTimer";
-import { ChipIcon, HomeIcon, LogIcon, MegaIcon, MenuIcon, ReportsIcon } from "./Icons";
+import { ChipIcon, HomeIcon, MegaIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
 import { ChipAwayView } from "./ChipAwayView";
 import { ManifestoView } from "./ManifestoView";
@@ -23,6 +23,7 @@ import { TickTickSheet } from "./TickTickSheet";
 import { WalkPrompt } from "./WalkPrompt";
 import type { TickTickTask } from "@/lib/ticktick";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
+import { playStoneTap, unlockStoneFeel } from "@/lib/stone-feel";
 
 type Tab = "home" | "log" | "chip" | "mega" | "reports" | "menu" | "manifesto";
 
@@ -100,6 +101,7 @@ export function GoodBlocksApp() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [timerOpen, setTimerOpen] = useState(false);
   const [timerFinish, setTimerFinish] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const intentionDirty = useRef(false);
   const toastTimer = useRef<number | null>(null);
 
@@ -169,6 +171,16 @@ export function GoodBlocksApp() {
       });
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => unlockStoneFeel();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
   }, []);
 
@@ -284,6 +296,7 @@ export function GoodBlocksApp() {
       setTab("home");
       setTimerOpen(true);
       setTimerFinish(false);
+      playStoneTap();
       await refresh();
     } catch (error) {
       const err = error as Error & { code?: string };
@@ -331,16 +344,11 @@ export function GoodBlocksApp() {
           <HomeView
             state={state}
             now={now}
-            onOpenMenu={() => setTab("menu")}
-            onEditPins={() => setSheet("pins")}
-            onOpenAdd={() => {
+            onOpenMore={() => setMoreOpen(true)}
+            onOpenLibrary={() => {
               setActionError(null);
               setLogActivityId(null);
               setSheet("add");
-            }}
-            onOpenTickTick={() => {
-              setActionError(null);
-              setSheet("ticktick");
             }}
             busy={busy}
             onStart={(activity) =>
@@ -359,6 +367,22 @@ export function GoodBlocksApp() {
                 activity.shortName,
               )
             }
+            onLogPast={(activity, minutes) => {
+              const endedAt = new Date();
+              const startedAt = new Date(endedAt.getTime() - minutes * 60_000);
+              void run(async () => {
+                const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    activityId: activity.id,
+                    startedAt: startedAt.toISOString(),
+                    endedAt: endedAt.toISOString(),
+                    intention: "",
+                  }),
+                });
+                maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
+              }, "Block logged");
+            }}
             intentions={intentions}
             onActivateIntention={(activity) =>
               startActivity(
@@ -406,7 +430,7 @@ export function GoodBlocksApp() {
                     body: JSON.stringify({ day: dayKey(new Date()), activityIds: next }),
                   });
                 }
-                setTab("log");
+                setTab("home");
                 maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
               }, "Block logged")
             }
@@ -440,7 +464,7 @@ export function GoodBlocksApp() {
             onEditBlock={setEditing}
           />
         ) : null}
-        {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} /> : null}
+        {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} onBack={() => setTab("home")} /> : null}
         {tab === "chip" ? (
           <ChipAwayView
             timer={state.timer}
@@ -459,6 +483,7 @@ export function GoodBlocksApp() {
                 intentionDirty.current = false;
                 setTimerOpen(true);
                 setTimerFinish(false);
+                playStoneTap();
                 await refresh();
               } catch (error) {
                 const err = error as Error & { code?: string };
@@ -475,6 +500,7 @@ export function GoodBlocksApp() {
                 intentionDirty.current = false;
                 setTimerOpen(true);
                 setTimerFinish(false);
+                playStoneTap();
                 await refresh();
               } catch (error) {
                 const err = error as Error & { code?: string };
@@ -512,7 +538,6 @@ export function GoodBlocksApp() {
             weekStartKey={state.weekStart}
             weekReflection={state.weekReflection}
             onEdit={setEditing}
-            onExport={() => setTab("menu")}
             onSaveReflection={(note) =>
               run(
                 () =>
@@ -527,6 +552,7 @@ export function GoodBlocksApp() {
         ) : null}
         {tab === "menu" ? (
           <MenuView
+            onBack={() => setTab("home")}
             activities={state.activities}
             hasDemo={state.hasDemo}
             busy={busy}
@@ -615,23 +641,57 @@ export function GoodBlocksApp() {
           />
         ) : null}
 
+        {moreOpen ? (
+          <div className="wheel-back" role="dialog" aria-label="Library and settings" onClick={() => setMoreOpen(false)}>
+            <div className="wheel-sheet more-sheet" onClick={(event) => event.stopPropagation()}>
+              <div className="wheel-head">
+                <button type="button" className="wheel-cancel" onClick={() => setMoreOpen(false)}>
+                  Close
+                </button>
+                <div className="wheel-title">More</div>
+                <span className="wheel-done" />
+              </div>
+              <div className="more-list">
+                <button type="button" onClick={() => { setMoreOpen(false); setSheet("pins"); }}>Today stones</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setActionError(null); setLogActivityId(null); setSheet("add"); }}>Library</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setTab("log"); }}>Log</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setSheet("ticktick"); }}>TickTick</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setTab("menu"); }}>Settings</button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         <nav
           className="tabbar"
           aria-label="Main"
-          style={{ ["--tab-index" as string]: ["home", "log", "chip", "mega", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
+          style={{
+            ["--tab-index" as string]: Math.max(
+              0,
+              ["home", "reports", "chip", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "chip" || tab === "mega" ? tab : "home"),
+            ),
+          }}
         >
-          <i className="tab-thumb" />
+          <i
+            className="tab-thumb"
+            style={{
+              transform: `translateX(${Math.max(0, ["home", "reports", "chip", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "chip" || tab === "mega" ? tab : "home")) * 100}%)`,
+            }}
+          />
           {(
             [
-              ["home", "Home", HomeIcon],
-              ["log", "Log", LogIcon],
-              ["chip", "Chip", ChipIcon],
-              ["mega", "Mega", MegaIcon],
+              ["home", "Today", HomeIcon],
               ["reports", "Reports", ReportsIcon],
-              ["menu", "Menu", MenuIcon],
+              ["chip", "Chip Away", ChipIcon],
+              ["mega", "Mega", MegaIcon],
             ] as const
           ).map(([id, label, Icon]) => (
-            <button key={id} type="button" className={tab === id || (id === "menu" && tab === "manifesto") ? "on" : ""} onClick={() => setTab(id)}>
+            <button
+              key={id}
+              type="button"
+              className={tab === id ? "on" : ""}
+              onClick={() => setTab(id)}
+            >
               <Icon />
               <span>{label}</span>
               {id === "home" && timer ? <i className="badge" /> : null}

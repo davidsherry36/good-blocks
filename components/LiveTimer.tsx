@@ -99,6 +99,17 @@ export function LiveTimer({
           </span>
           <span className="live-dock-clock" aria-live="polite">{formatClock(elapsed)}</span>
         </button>
+        <div className="live-dock-time">
+          <button type="button" disabled={busy} onClick={() => nudgeStart(-5)} aria-label="Started 5 minutes earlier">
+            −5m
+          </button>
+          <button className="live-dock-started" type="button" onClick={() => setAdjust("start")}>
+            {formatStartedAgo(startedAt, new Date(now))}
+          </button>
+          <button type="button" disabled={busy} onClick={() => nudgeStart(5)} aria-label="Started 5 minutes later">
+            +5m
+          </button>
+        </div>
         <div className="live-dock-actions">
           {paused ? (
             <button className="live-dock-pause" type="button" disabled={busy} onClick={onResume}>
@@ -161,8 +172,6 @@ export function LiveTimer({
                 +5m
               </button>
             </div>
-            <p className="live-nudge-hint">−5m means you started earlier. +5m means you started later.</p>
-
             <label className="intent-live live-drawer-note">
               <textarea
                 ref={area}
