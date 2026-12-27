@@ -30,7 +30,6 @@ export function HomeView({
   onOpenMenu,
   onEditPins,
   onOpenAdd,
-  onOpenChip,
   onOpenTickTick,
   onStart,
   onStartSuggested,
@@ -58,7 +57,6 @@ export function HomeView({
   onOpenMenu: () => void;
   onEditPins: () => void;
   onOpenAdd: () => void;
-  onOpenChip: () => void;
   onOpenTickTick: () => void;
   onStart: (activity: Activity) => void;
   onStartSuggested: (activity: Activity, minutes: number) => void;
@@ -105,7 +103,7 @@ export function HomeView({
 
       <div className="today">
         <div>
-          <div className="l1">{formatBannerDate(today)} · <em>Today</em></div>
+          <div className="l1">{formatBannerDate(today)}</div>
           <div className="l2">
             {todayBlocks.length === 0
               ? "Nothing logged yet"
@@ -118,10 +116,6 @@ export function HomeView({
           ))}
         </div>
       </div>
-
-      <button className="chip-home" type="button" onClick={onOpenChip}>
-        Chip away
-      </button>
 
       {state.timer ? (
         <LiveCard
@@ -136,6 +130,18 @@ export function HomeView({
           onStartedAt={onStartedAt}
         />
       ) : null}
+
+      <TellGoodBlocks
+        activities={state.activities}
+        aliases={state.aliases ?? []}
+        pins={state.pins}
+        blocks={state.blocks}
+        busy={busy}
+        onStart={onStartSuggested}
+        onLog={onQuickSave}
+        onAddAndLog={onAddAndLog}
+        onRemember={onRememberPhrase}
+      />
 
       <div className="sec">
         <div className="h"><em>Pinned</em>{pinned.length > 0 ? ` · ${pinned.length}` : ""}</div>
@@ -234,26 +240,6 @@ export function HomeView({
         </div>
       )}
 
-      <TellGoodBlocks
-        activities={state.activities}
-        aliases={state.aliases ?? []}
-        pins={state.pins}
-        blocks={state.blocks}
-        busy={busy}
-        onStart={onStartSuggested}
-        onLog={onQuickSave}
-        onAddAndLog={onAddAndLog}
-        onRemember={onRememberPhrase}
-      />
-
-      <CoachCard
-        activities={state.activities}
-        refreshKey={`${todayBlocks.map((block) => block.id).join(",")}|${state.timer?.startedAt ?? ""}`}
-        busy={busy}
-        hidden={Boolean(state.timer)}
-        onStart={onStartSuggested}
-      />
-
       <TodayStack
         blocks={todayBlocks}
         activities={state.activities}
@@ -285,6 +271,14 @@ export function HomeView({
             ))}
         </div>
       ) : null}
+
+      <CoachCard
+        activities={state.activities}
+        refreshKey={`${todayBlocks.map((block) => block.id).join(",")}|${state.timer?.startedAt ?? ""}`}
+        busy={busy}
+        hidden={Boolean(state.timer)}
+        onStart={onStartSuggested}
+      />
 
       <div className="home-all">
         <button className="ticktick-home" type="button" onClick={onOpenTickTick}>

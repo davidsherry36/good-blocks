@@ -667,21 +667,49 @@ input, textarea, select { font-size: 16px; }
 .mega-kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .mega-screen h1 { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 34px; font-weight: 500; }
 .mega-lead { margin: 4px 18px 14px; color: var(--ink-soft); }
-.mega-form, .mega-card, .mega-idea { margin: 0 18px 12px; padding: 14px; background: #fff; border: 1px solid var(--hairline); border-radius: 18px; }
+.mega-form, .mega-idea { margin: 0 18px 12px; padding: 14px; background: #fff; border: 1px solid var(--hairline); border-radius: 18px; }
+.mega-monolith {
+  margin: 0 18px 16px;
+  padding: 16px 14px 14px;
+  border-radius: 8px 8px 22px 22px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 28%),
+    linear-gradient(160deg, #f7f1e6, #e7dccb 58%, #d9cbb8);
+  border: 1px solid rgba(92, 64, 38, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 14px 28px rgba(72, 48, 28, 0.12);
+}
+.mega-monolith-face { width: 100%; display: grid; justify-items: center; gap: 10px; text-align: center; background: transparent; }
+.mega-niche {
+  width: 148px;
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  border-radius: 74px 74px 18px 18px;
+  background: radial-gradient(circle at 50% 30%, #fffaf2, #e4d5c2 70%);
+  box-shadow: inset 0 8px 16px rgba(72, 48, 28, 0.12);
+}
+.mega-plaque { display: grid; gap: 4px; justify-items: center; }
+.mega-plaque b, .mega-monument b { letter-spacing: 0.01em; }
+.mega-plaque small:first-child { letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; }
+.mega-seal { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #7a5a32; }
+.mega-seed { width: 28px; height: 22px; border-radius: 40% 50% 45% 40%; border: 1.5px dashed rgba(120, 96, 72, 0.45); background: transparent; }
 .mega-kind { display: flex; gap: 8px; margin: 8px 0 12px; }
 .mega-kind button { min-height: 36px; padding: 0 12px; border-radius: 999px; background: #f3efe6; }
 .mega-kind button.on { background: #1c1917; color: #fff; }
 .mega-section { margin-top: 8px; }
 .mega-section h2 { margin: 8px 18px; font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 22px; font-weight: 500; }
-.mega-card-main { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; background: transparent; }
-.mega-card-main span, .mega-idea span { display: grid; gap: 2px; min-width: 0; }
-.mega-card-main b, .mega-idea b, .mega-monument b { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 20px; font-weight: 500; }
-.mega-monument { background: linear-gradient(#fffdf8, #f3eadc); box-shadow: 0 10px 24px rgba(92, 64, 38, 0.12); }
+.mega-idea span { display: grid; gap: 2px; min-width: 0; }
+.mega-plaque b, .mega-idea b, .mega-monument b { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 22px; font-weight: 500; }
+.mega-monument {
+  background:
+    linear-gradient(180deg, #fffdf8, #f6efe4 55%, #eadcc8);
+  border: 1px solid rgba(122, 90, 50, 0.28);
+  box-shadow: 0 16px 32px rgba(92, 64, 38, 0.16);
+  padding: 16px 10px 14px;
+}
 .mega-monument em { color: var(--ink-soft); font-style: normal; font-size: 13px; }
 .mega-idea { background: transparent; border: 1.5px dashed rgba(120, 96, 72, 0.38); box-shadow: none; opacity: 0.78; }
-.mega-idea b { font-weight: 500; color: #6f675f; }
-.mega-idea .stone-mark { filter: grayscale(0.45) opacity(0.72); }
-.chip-home { margin: 0 18px 12px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: #1c1917; color: #fff; font-weight: 650; }
+.mega-idea b { font-weight: 500; color: #6f675f; font-size: 18px; }
 .chip-screen h1 { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 34px; font-weight: 500; }
 .chip-bench { margin: 8px 18px 14px; padding: 18px 14px 16px; border-radius: 24px; background: #efe6d8; display: grid; justify-items: center; gap: 4px; text-align: center; }
 .chip-bench b { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 24px; font-weight: 500; }
@@ -700,15 +728,15 @@ input, textarea, select { font-size: 16px; }
 .chip-start { width: calc(100% - 36px); min-height: 46px; }
 .chip-clock { font-family: var(--font-serif), "EB Garamond", Georgia, serif; font-size: 42px; text-align: center; }
 .chip-live p { text-align: center; color: var(--muted); margin: 4px 0 10px; }
-.mega-card-main small, .mega-idea small, .mega-monument small, .mega-session { color: var(--muted); font-size: 13px; }
-.mega-card-main em { color: var(--ink-soft); font-style: normal; font-size: 14px; }
+.mega-plaque small, .mega-idea small, .mega-monument small, .mega-session { color: var(--muted); font-size: 13px; }
+.mega-plaque em { color: var(--ink-soft); font-style: normal; font-size: 14px; }
 .mega-actions, .mega-inline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mega-inline input { flex: 1 1 120px; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 12px; background: #faf6ee; }
 .mega-inline input[aria-label="Session minutes"] { flex: 0 0 64px; }
 .mega-milestones { list-style: none; margin-top: 10px; display: grid; gap: 6px; }
 .mega-milestones button { width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; background: #f6f4ef; }
 .mega-milestones button.on { background: #e7f3ec; }
-.mega-idea { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; }
+.mega-idea { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; }
 .mega-idea span { min-width: 0; }
 .mega-idea b { font-size: 18px; line-height: 1.15; }
 .mega-sealed { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 18px 16px; }

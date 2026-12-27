@@ -342,7 +342,6 @@ export function GoodBlocksApp() {
               setLogActivityId(null);
               setSheet("add");
             }}
-            onOpenChip={() => setTab("chip")}
             onOpenTickTick={() => {
               setActionError(null);
               setSheet("ticktick");

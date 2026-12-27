@@ -138,18 +138,20 @@ export function MegaStonesView({
         <h2>Active</h2>
         {board?.active.length ? (
           board.active.map((stone) => (
-            <article key={stone.id} className="mega-card">
-              <button className="mega-card-main" type="button" onClick={() => setOpenId((current) => (current === stone.id ? null : stone.id))}>
-                <StoneMark stone={stone.stoneId} width={72} />
-                <span>
+            <article key={stone.id} className="mega-monolith">
+              <button className="mega-monolith-face" type="button" onClick={() => setOpenId((current) => (current === stone.id ? null : stone.id))}>
+                <span className="mega-niche">
+                  <StoneMark stone={stone.stoneId} width={108} />
+                </span>
+                <span className="mega-plaque">
+                  <small>{stone.kind === "community" ? "Community monument" : "Creative monument"}</small>
                   <b>{stone.title}</b>
-                  <small>
-                    {stone.kind === "community" ? "Community" : "Creative"}
-                    {stone.horizon ? ` · ${stone.horizon}` : ""}
-                    {stone.targetDate ? ` · ${stone.targetDate}` : ""}
-                  </small>
                   {stone.aim ? <em>{stone.aim}</em> : null}
-                  <small>{progressLine(stone)}</small>
+                  <small>
+                    {stone.horizon || "In progress"}
+                    {stone.targetDate ? ` · ${stone.targetDate}` : ""}
+                    {` · ${progressLine(stone)}`}
+                  </small>
                 </span>
               </button>
               <div className="mega-actions">
@@ -242,11 +244,11 @@ export function MegaStonesView({
         {board?.ideas.length ? (
           board.ideas.map((stone) => (
             <article key={stone.id} className="mega-idea">
-              <StoneMark stone={stone.stoneId} width={40} />
+              <i className="mega-seed" aria-hidden="true" />
               <span>
                 <b>{stone.title}</b>
                 <small>
-                  Loose idea · {stone.kind === "community" ? "Community" : "Creative"}
+                  Uncarved idea · {stone.kind === "community" ? "Community" : "Creative"}
                   {stone.horizon ? ` · ${stone.horizon}` : ""}
                 </small>
               </span>
@@ -266,10 +268,13 @@ export function MegaStonesView({
           <div className="mega-sealed">
             {board.sealed.map((stone) => (
               <div key={stone.id} className="mega-monument">
-                <StoneMark stone={stone.stoneId} width={88} />
+                <span className="mega-seal">Carved</span>
+                <span className="mega-niche">
+                  <StoneMark stone={stone.stoneId} width={120} />
+                </span>
                 <b>{stone.title}</b>
                 {stone.aim ? <em>{stone.aim}</em> : null}
-                <small>Carved{stone.minutes ? ` · ${stone.minutes} min` : ""}</small>
+                <small>{stone.minutes ? `${stone.minutes} min carved` : "Finished monument"}</small>
               </div>
             ))}
           </div>
