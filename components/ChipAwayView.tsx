@@ -87,12 +87,8 @@ export function ChipAwayView({
   return (
     <div className="screen chip-screen">
       <div className="page-hdr">
-        <div>
-          <div className="mega-kicker">On the bench</div>
-          <h1>Chip Away</h1>
-        </div>
+        <h1>Chip Away</h1>
       </div>
-      <p className="mega-lead">Pick a stone and carve. The face changes as the minutes add up.</p>
 
       <div className={`chip-bench stage-${stage}${carvingThis && !paused ? " carving" : ""}`}>
         <div className="chip-stone" aria-hidden="true">
@@ -106,7 +102,7 @@ export function ChipAwayView({
       {timer ? (
         <div className="chip-live">
           <div className="chip-clock">{clock.hours}:{clock.minutes}:{clock.seconds}</div>
-          <p>{carvingThis ? (paused ? "Paused on the bench" : "Carving now") : "Another block is timing. Finish it before a new carve."}</p>
+          <p>{carvingThis ? (paused ? "Paused" : "Carving") : "Finish the current timer first."}</p>
           <label className="field">
             <span>Session note</span>
             <input value={note} maxLength={140} placeholder="What this pass is for" onChange={(event) => onNote(event.target.value.slice(0, 140))} />
@@ -117,7 +113,7 @@ export function ChipAwayView({
             ) : (
               <button className="pill-btn" type="button" disabled={busy} onClick={onPause}>Pause</button>
             )}
-            <button className="pill-btn lime" type="button" disabled={busy} onClick={onStop}>Stop &amp; save</button>
+            <button className="pill-btn lime" type="button" disabled={busy} onClick={onStop}>Finish &amp; save</button>
           </div>
         </div>
       ) : (

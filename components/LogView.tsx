@@ -10,10 +10,12 @@ export function LogView({
   blocks,
   activities,
   onEdit,
+  onBack,
 }: {
   blocks: Block[];
   activities: Activity[];
   onEdit: (block: Block) => void;
+  onBack?: () => void;
 }) {
   const now = new Date();
   const groups = new Map<string, Block[]>();
@@ -27,6 +29,11 @@ export function LogView({
   return (
     <div className="screen">
       <div className="page-hdr">
+        {onBack ? (
+          <button className="text-back" type="button" onClick={onBack}>
+            Today
+          </button>
+        ) : null}
         <div className="page-title">Log</div>
       </div>
       {blocks.length === 0 ? (

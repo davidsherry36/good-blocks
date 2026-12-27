@@ -14,6 +14,7 @@ export function NotePrompt({
   onSkip,
   onSave,
   onCheckOff,
+  onAdjustTimes,
 }: {
   name: string;
   shape: string;
@@ -25,6 +26,7 @@ export function NotePrompt({
   onSkip: (checkOff: boolean) => void;
   onSave: (note: string, checkOff: boolean) => void;
   onCheckOff?: (checkOff: boolean) => void;
+  onAdjustTimes?: () => void;
 }) {
   const [note, setNote] = useState(initialNote);
   const [completeTickTick, setCompleteTickTick] = useState(Boolean(ticktickTitle));
@@ -79,6 +81,11 @@ export function NotePrompt({
           </label>
         ) : null}
         {error ? <div className="error">{error}</div> : null}
+        {onAdjustTimes ? (
+          <button className="note-adjust" type="button" disabled={busy} onClick={onAdjustTimes}>
+            Forgot to start or stop? Adjust times
+          </button>
+        ) : null}
         <div className="note-actions">
           <button className="note-skip" type="button" disabled={busy} onClick={() => onSkip(completeTickTick)}>
             Skip

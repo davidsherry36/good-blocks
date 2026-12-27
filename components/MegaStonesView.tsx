@@ -78,15 +78,11 @@ export function MegaStonesView({
   return (
     <div className="screen mega-screen">
       <div className="page-hdr">
-        <div>
-          <div className="mega-kicker">Long projects</div>
-          <h1>Mega Stones</h1>
-        </div>
+        <h1>Mega Stones</h1>
         <button className="pill-btn" type="button" onClick={() => setCreating((value) => !value)}>
           {creating ? "Close" : "New"}
         </button>
       </div>
-      <p className="mega-lead">A monument for a project that takes more than one sitting.</p>
 
       {creating ? (
         <form
@@ -240,7 +236,6 @@ export function MegaStonesView({
 
       <section className="mega-section">
         <h2>Loose Ideas</h2>
-        <p className="mega-lead">Sparks, not started yet.</p>
         {board?.ideas.length ? (
           board.ideas.map((stone) => (
             <article key={stone.id} className="mega-idea">

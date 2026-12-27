@@ -1,8 +1,6 @@
 import stonesJson from "./stones.json";
 import type { CategoryId } from "./types";
 
-export type StoneFinish = "polished" | "earth";
-
 export type StoneArt = {
   asset: string;
   material: string;
@@ -113,13 +111,12 @@ export function stoneById(id: string): StoneDesign {
   return STONE_BY_ID[id] ?? STONE_BY_ID.focus!;
 }
 
-export function stoneArt(id: string, finish: StoneFinish): StoneArt {
-  const stone = stoneById(id);
-  return finish === "earth" ? stone.earth : stone.polished;
+export function stoneArt(id: string): StoneArt {
+  return stoneById(id).polished;
 }
 
-export function stoneSrc(id: string, finish: StoneFinish): string {
-  return `/stones/${finish}/gb_${finish}_${stoneById(id).id}.webp`;
+export function stoneSrc(id: string): string {
+  return `/stones/polished/gb_polished_${stoneById(id).id}.webp`;
 }
 
 export function craftStone(text: string): { id: string; category: CategoryId; theme: string } {

@@ -152,7 +152,7 @@ export function TellGoodBlocks({
         <input
           value={text}
           maxLength={240}
-          placeholder='Quick log, like "10 min mobility at 7:30"'
+          placeholder="Tell Good Blocks..."
           aria-label="Tell Good Blocks"
           onChange={(event) => {
             setText(event.target.value);

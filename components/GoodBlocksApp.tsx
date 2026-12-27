@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, downloadExport } from "@/lib/client";
-import { timerElapsedMs } from "@/lib/time";
 import type { Activity, AppState, AuthStatus, Block, CategoryId, TargetMinutes } from "@/lib/types";
 import { defaultMinutesFor, isWalkActivity, targetFromMinutes } from "@/lib/catalog";
 import { dayKey } from "@/lib/time";
@@ -10,7 +9,8 @@ import { AddSheet } from "./AddSheet";
 import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
-import { ChipIcon, HomeIcon, LogIcon, MegaIcon, MenuIcon, ReportsIcon } from "./Icons";
+import { LiveTimer } from "./LiveTimer";
+import { ChipIcon, HomeIcon, MegaIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
 import { ChipAwayView } from "./ChipAwayView";
 import { ManifestoView } from "./ManifestoView";
@@ -22,8 +22,8 @@ import { NotePrompt } from "./NotePrompt";
 import { TickTickSheet } from "./TickTickSheet";
 import { WalkPrompt } from "./WalkPrompt";
 import type { TickTickTask } from "@/lib/ticktick";
-import { StoneFinishProvider } from "./StoneFinish";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
+import { playStoneTap, unlockStoneFeel } from "@/lib/stone-feel";
 
 type Tab = "home" | "log" | "chip" | "mega" | "reports" | "menu" | "manifesto";
 
@@ -99,6 +99,9 @@ export function GoodBlocksApp() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; kind: "ok" | "err" } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [timerFinish, setTimerFinish] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const intentionDirty = useRef(false);
   const toastTimer = useRef<number | null>(null);
 
@@ -172,6 +175,16 @@ export function GoodBlocksApp() {
   }, []);
 
   useEffect(() => {
+    const unlock = () => unlockStoneFeel();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && state) refresh().catch(() => undefined);
     };
@@ -228,7 +241,7 @@ export function GoodBlocksApp() {
     setWalkPrompt({ blockId: saved.id });
   }
 
-  async function finishTimer() {
+  async function finishTimer(times?: { startedAt: string; endedAt: string }) {
     const current = state?.timer;
     if (!current) return;
     const savedNote = intention.trim();
@@ -237,8 +250,8 @@ export function GoodBlocksApp() {
         method: "POST",
         body: JSON.stringify({
           action: "stop",
-          startedAt: current.startedAt,
-          endedAt: new Date().toISOString(),
+          startedAt: times?.startedAt ?? current.startedAt,
+          endedAt: times?.endedAt ?? new Date().toISOString(),
           intention: savedNote,
         }),
       });
@@ -281,8 +294,10 @@ export function GoodBlocksApp() {
       intentionDirty.current = false;
       setSheet(null);
       setTab("home");
+      setTimerOpen(true);
+      setTimerFinish(false);
+      playStoneTap();
       await refresh();
-      window.setTimeout(() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
     } catch (error) {
       const err = error as Error & { code?: string };
       if (err.code === "timer_active") {
@@ -323,28 +338,17 @@ export function GoodBlocksApp() {
 
   return (
     <>
-      <StoneFinishProvider>
       <div className="page-dots" />
-      <div className="phone">
+      <div className={`phone${timer ? " timing" : ""}`}>
         {tab === "home" ? (
           <HomeView
             state={state}
             now={now}
-            intention={intention}
-            onIntention={(value) => {
-              intentionDirty.current = true;
-              setIntention(value);
-            }}
-            onOpenMenu={() => setTab("menu")}
-            onEditPins={() => setSheet("pins")}
-            onOpenAdd={() => {
+            onOpenMore={() => setMoreOpen(true)}
+            onOpenLibrary={() => {
               setActionError(null);
               setLogActivityId(null);
               setSheet("add");
-            }}
-            onOpenTickTick={() => {
-              setActionError(null);
-              setSheet("ticktick");
             }}
             busy={busy}
             onStart={(activity) =>
@@ -363,21 +367,22 @@ export function GoodBlocksApp() {
                 activity.shortName,
               )
             }
-            onPause={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }).then(() => undefined))}
-            onResume={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }).then(() => undefined))}
-            onStop={() => {
-              if (timer && timerElapsedMs(timer, Date.now()) < 20_000) setDialog({ kind: "short" });
-              else void finishTimer();
-            }}
-            onDiscard={() => setDialog({ kind: "discard" })}
-            onStartedAt={(startedAt) =>
-              run(() =>
-                api("/api/timer", {
+            onLogPast={(activity, minutes) => {
+              const endedAt = new Date();
+              const startedAt = new Date(endedAt.getTime() - minutes * 60_000);
+              void run(async () => {
+                const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
                   method: "POST",
-                  body: JSON.stringify({ action: "startedAt", startedAt: startedAt.toISOString() }),
-                }).then(() => undefined),
-              )
-            }
+                  body: JSON.stringify({
+                    activityId: activity.id,
+                    startedAt: startedAt.toISOString(),
+                    endedAt: endedAt.toISOString(),
+                    intention: "",
+                  }),
+                });
+                maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
+              }, "Block logged");
+            }}
             intentions={intentions}
             onActivateIntention={(activity) =>
               startActivity(
@@ -425,7 +430,7 @@ export function GoodBlocksApp() {
                     body: JSON.stringify({ day: dayKey(new Date()), activityIds: next }),
                   });
                 }
-                setTab("log");
+                setTab("home");
                 maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
               }, "Block logged")
             }
@@ -455,11 +460,11 @@ export function GoodBlocksApp() {
                 setTab("home");
               }, "Good Block added")
             }
-            onFocusTimer={() => document.getElementById("live-timer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onFocusTimer={() => setTimerOpen(true)}
             onEditBlock={setEditing}
           />
         ) : null}
-        {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} /> : null}
+        {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} onBack={() => setTab("home")} /> : null}
         {tab === "chip" ? (
           <ChipAwayView
             timer={state.timer}
@@ -476,6 +481,9 @@ export function GoodBlocksApp() {
               try {
                 await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip", id: megaId }) });
                 intentionDirty.current = false;
+                setTimerOpen(true);
+                setTimerFinish(false);
+                playStoneTap();
                 await refresh();
               } catch (error) {
                 const err = error as Error & { code?: string };
@@ -490,6 +498,9 @@ export function GoodBlocksApp() {
               try {
                 await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip-quick", note }) });
                 intentionDirty.current = false;
+                setTimerOpen(true);
+                setTimerFinish(false);
+                playStoneTap();
                 await refresh();
               } catch (error) {
                 const err = error as Error & { code?: string };
@@ -501,7 +512,10 @@ export function GoodBlocksApp() {
             }}
             onPause={() => void run(async () => { await api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }); })}
             onResume={() => void run(async () => { await api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }); })}
-            onStop={() => void finishTimer()}
+            onStop={() => {
+              setTimerOpen(true);
+              setTimerFinish(true);
+            }}
           />
         ) : null}
         {tab === "mega" ? (
@@ -524,7 +538,6 @@ export function GoodBlocksApp() {
             weekStartKey={state.weekStart}
             weekReflection={state.weekReflection}
             onEdit={setEditing}
-            onExport={() => setTab("menu")}
             onSaveReflection={(note) =>
               run(
                 () =>
@@ -539,6 +552,7 @@ export function GoodBlocksApp() {
         ) : null}
         {tab === "menu" ? (
           <MenuView
+            onBack={() => setTab("home")}
             activities={state.activities}
             hasDemo={state.hasDemo}
             busy={busy}
@@ -596,23 +610,88 @@ export function GoodBlocksApp() {
         ) : null}
         {tab === "manifesto" ? <ManifestoView onBack={() => setTab("menu")} /> : null}
 
+        {timer ? (
+          <LiveTimer
+            timer={timer}
+            now={now}
+            intention={intention}
+            busy={busy}
+            open={timerOpen}
+            finishOpen={timerFinish}
+            onOpen={() => setTimerOpen(true)}
+            onClose={() => setTimerOpen(false)}
+            onFinishOpen={() => setTimerFinish(true)}
+            onFinishClose={() => setTimerFinish(false)}
+            onIntention={(value) => {
+              intentionDirty.current = true;
+              setIntention(value);
+            }}
+            onPause={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }).then(() => undefined))}
+            onResume={() => run(() => api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }).then(() => undefined))}
+            onFinish={(times) => void finishTimer(times)}
+            onDiscard={() => setDialog({ kind: "discard" })}
+            onStartedAt={(startedAt) =>
+              run(() =>
+                api("/api/timer", {
+                  method: "POST",
+                  body: JSON.stringify({ action: "startedAt", startedAt: startedAt.toISOString() }),
+                }).then(() => undefined),
+              )
+            }
+          />
+        ) : null}
+
+        {moreOpen ? (
+          <div className="wheel-back" role="dialog" aria-label="Library and settings" onClick={() => setMoreOpen(false)}>
+            <div className="wheel-sheet more-sheet" onClick={(event) => event.stopPropagation()}>
+              <div className="wheel-head">
+                <button type="button" className="wheel-cancel" onClick={() => setMoreOpen(false)}>
+                  Close
+                </button>
+                <div className="wheel-title">More</div>
+                <span className="wheel-done" />
+              </div>
+              <div className="more-list">
+                <button type="button" onClick={() => { setMoreOpen(false); setSheet("pins"); }}>Today stones</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setActionError(null); setLogActivityId(null); setSheet("add"); }}>Library</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setTab("log"); }}>Log</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setSheet("ticktick"); }}>TickTick</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setTab("menu"); }}>Settings</button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         <nav
           className="tabbar"
           aria-label="Main"
-          style={{ ["--tab-index" as string]: ["home", "log", "chip", "mega", "reports", "menu"].indexOf(tab === "manifesto" ? "menu" : tab) }}
+          style={{
+            ["--tab-index" as string]: Math.max(
+              0,
+              ["home", "reports", "chip", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "chip" || tab === "mega" ? tab : "home"),
+            ),
+          }}
         >
-          <i className="tab-thumb" />
+          <i
+            className="tab-thumb"
+            style={{
+              transform: `translateX(${Math.max(0, ["home", "reports", "chip", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "chip" || tab === "mega" ? tab : "home")) * 100}%)`,
+            }}
+          />
           {(
             [
-              ["home", "Home", HomeIcon],
-              ["log", "Log", LogIcon],
-              ["chip", "Chip", ChipIcon],
-              ["mega", "Mega", MegaIcon],
+              ["home", "Today", HomeIcon],
               ["reports", "Reports", ReportsIcon],
-              ["menu", "Menu", MenuIcon],
+              ["chip", "Chip Away", ChipIcon],
+              ["mega", "Mega", MegaIcon],
             ] as const
           ).map(([id, label, Icon]) => (
-            <button key={id} type="button" className={tab === id || (id === "menu" && tab === "manifesto") ? "on" : ""} onClick={() => setTab(id)}>
+            <button
+              key={id}
+              type="button"
+              className={tab === id ? "on" : ""}
+              onClick={() => setTab(id)}
+            >
               <Icon />
               <span>{label}</span>
               {id === "home" && timer ? <i className="badge" /> : null}
@@ -694,6 +773,13 @@ export function GoodBlocksApp() {
               setNotePrompt(null);
               maybePromptWalk({ id: saved.id, slug: saved.slug, activityName: saved.activityName }, state?.settings.autoTrackWalkSteps ?? false);
             }, checkOff && saved.ticktickTitle ? "Checked off in TickTick" : undefined);
+          }}
+          onAdjustTimes={() => {
+            const block = state?.blocks.find((item) => item.id === notePrompt.id) ?? null;
+            if (block) {
+              setNotePrompt(null);
+              setEditing(block);
+            }
           }}
           onSave={(note, checkOff) =>
             run(async () => {
@@ -932,7 +1018,6 @@ export function GoodBlocksApp() {
       ) : null}
 
       {toast && !walkPrompt && !notePrompt ? <div className={`toast ${toast.kind}`}>{toast.message}</div> : null}
-      </StoneFinishProvider>
     </>
   );
 }

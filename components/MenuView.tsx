@@ -5,10 +5,11 @@ import { CATEGORIES } from "@/lib/catalog";
 import type { Activity, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ShapeCustomizer } from "./ShapeCustomizer";
-import { StoneFinishToggle } from "./StoneFinish";
 import { TickTickSettings } from "./TickTickSettings";
+import { setStoneSoundEnabled, stoneSoundEnabled } from "@/lib/stone-feel";
 
 export function MenuView({
+  onBack,
   activities,
   hasDemo,
   busy,
@@ -25,6 +26,7 @@ export function MenuView({
   onOpenTickTick,
   onSignOut,
 }: {
+  onBack?: () => void;
   activities: Activity[];
   hasDemo: boolean;
   busy: boolean;
@@ -44,6 +46,7 @@ export function MenuView({
   const [name, setName] = useState("");
   const [category, setCategory] = useState<CategoryId>("body");
   const [editing, setEditing] = useState<Activity | null>(null);
+  const [stoneSound, setStoneSound] = useState(() => stoneSoundEnabled());
   const custom = activities.filter((activity) => activity.custom && !activity.archived);
   const visible = activities.filter((activity) => !activity.archived);
   const current = editing ? activities.find((activity) => activity.id === editing.id) ?? editing : null;
@@ -51,21 +54,20 @@ export function MenuView({
   return (
     <div className="screen">
       <div className="page-hdr">
-        <div className="page-title">Menu</div>
+        {onBack ? (
+          <button className="text-back" type="button" onClick={onBack}>
+            Today
+          </button>
+        ) : null}
+        <div className="page-title">Settings</div>
       </div>
 
       <div className="menu-card">
-        <h2>Stone finish</h2>
-        <p>Polished mineral tablets, or Earth river stones.</p>
-        <StoneFinishToggle />
-      </div>
-
-      <div className="menu-card">
-        <h2>Good Blocks</h2>
-        <p>Toggle which of your good-for-me activities show on Home. Any number is fine.</p>
+        <h2>Today stones</h2>
+        <p>Choose which stones appear on Today.</p>
         <div className="menu-actions">
           <button className="pill-btn lime" type="button" onClick={onEditPins}>
-            Edit Good Blocks
+            Edit Today stones
           </button>
         </div>
       </div>
@@ -146,6 +148,25 @@ export function MenuView({
       </div>
 
       <TickTickSettings busy={busy} onOpenTasks={onOpenTickTick} onChanged={() => undefined} />
+
+      <div className="menu-card">
+        <h2>Stone sound</h2>
+        <p>A quiet carved-stone clack when a block starts or lands.</p>
+        <div className="menu-actions">
+          <button
+            className={`pill-btn${stoneSound ? " lime" : ""}`}
+            type="button"
+            aria-pressed={stoneSound}
+            onClick={() => {
+              const next = !stoneSound;
+              setStoneSound(next);
+              setStoneSoundEnabled(next);
+            }}
+          >
+            {stoneSound ? "Sound on" : "Sound off"}
+          </button>
+        </div>
+      </div>
 
       <div className="menu-card">
         <h2>Walks</h2>
