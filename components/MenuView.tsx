@@ -1,12 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import {
+  getAppearanceSnapshot,
+  getServerAppearanceSnapshot,
+  setAppearance,
+  subscribeAppearance,
+  type Appearance,
+} from "@/lib/appearance";
 import { CATEGORIES } from "@/lib/catalog";
 import type { Activity, CategoryId } from "@/lib/types";
 import { BlockShape3D } from "./BlockShape3D";
 import { ShapeCustomizer } from "./ShapeCustomizer";
 import { TickTickSettings } from "./TickTickSettings";
 import { setStoneSoundEnabled, stoneSoundEnabled } from "@/lib/stone-feel";
+
+const APPEARANCE_OPTIONS: { id: Appearance; label: string }[] = [
+  { id: "system", label: "System" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+];
 
 export function MenuView({
   onBack,
@@ -47,6 +60,8 @@ export function MenuView({
   const [category, setCategory] = useState<CategoryId>("body");
   const [editing, setEditing] = useState<Activity | null>(null);
   const [stoneSound, setStoneSound] = useState(() => stoneSoundEnabled());
+  const appearance = useSyncExternalStore(subscribeAppearance, getAppearanceSnapshot, getServerAppearanceSnapshot);
+  const appearanceIndex = APPEARANCE_OPTIONS.findIndex((option) => option.id === appearance);
   const custom = activities.filter((activity) => activity.custom && !activity.archived);
   const visible = activities.filter((activity) => !activity.archived);
   const current = editing ? activities.find((activity) => activity.id === editing.id) ?? editing : null;
@@ -148,6 +163,31 @@ export function MenuView({
       </div>
 
       <TickTickSettings busy={busy} onOpenTasks={onOpenTickTick} onChanged={() => undefined} />
+
+      <div className="menu-card">
+        <h2>Appearance</h2>
+        <p>Follow the iPhone, or keep Good Blocks in Light or Dark.</p>
+        <div
+          className="seg compact appearance-seg"
+          role="radiogroup"
+          aria-label="Appearance"
+          style={{ ["--seg-count" as string]: 3, ["--seg-index" as string]: Math.max(appearanceIndex, 0) }}
+        >
+          <i className="seg-thumb" />
+          {APPEARANCE_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={appearance === option.id}
+              className={appearance === option.id ? "on" : ""}
+              onClick={() => setAppearance(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="menu-card">
         <h2>Stone sound</h2>

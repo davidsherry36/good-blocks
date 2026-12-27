@@ -9,10 +9,9 @@ import { AddSheet } from "./AddSheet";
 import { AuthView } from "./AuthView";
 import { EditBlockSheet } from "./EditBlockSheet";
 import { HomeView } from "./HomeView";
-import { LiveTimer } from "./LiveTimer";
-import { ChipIcon, HomeIcon, MegaIcon, ReportsIcon } from "./Icons";
+import { LiveTimer, ManualTimerSheet } from "./LiveTimer";
+import { HomeIcon, MegaIcon, ReportsIcon } from "./Icons";
 import { LogView } from "./LogView";
-import { ChipAwayView } from "./ChipAwayView";
 import { ManifestoView } from "./ManifestoView";
 import { MegaStonesView } from "./MegaStonesView";
 import { MenuView } from "./MenuView";
@@ -25,7 +24,7 @@ import type { TickTickTask } from "@/lib/ticktick";
 import { WalkSettingsSheet } from "./WalkSettingsSheet";
 import { playStoneTap, unlockStoneFeel } from "@/lib/stone-feel";
 
-type Tab = "home" | "log" | "chip" | "mega" | "reports" | "menu" | "manifesto";
+type Tab = "home" | "log" | "mega" | "reports" | "menu" | "manifesto";
 
 let clockMs = 0;
 let clockTimer: number | null = null;
@@ -75,8 +74,8 @@ export function GoodBlocksApp() {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
-  const [chipFocus, setChipFocus] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"add" | "pins" | "walk" | "ticktick" | null>(null);
+  const [manualActivity, setManualActivity] = useState<Activity | null>(null);
   const [notePrompt, setNotePrompt] = useState<{
     id: string;
     name: string;
@@ -100,7 +99,6 @@ export function GoodBlocksApp() {
   const [toast, setToast] = useState<{ message: string; kind: "ok" | "err" } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [timerOpen, setTimerOpen] = useState(false);
-  const [timerFinish, setTimerFinish] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const intentionDirty = useRef(false);
   const toastTimer = useRef<number | null>(null);
@@ -295,7 +293,6 @@ export function GoodBlocksApp() {
       setSheet(null);
       setTab("home");
       setTimerOpen(true);
-      setTimerFinish(false);
       playStoneTap();
       await refresh();
     } catch (error) {
@@ -367,21 +364,12 @@ export function GoodBlocksApp() {
                 activity.shortName,
               )
             }
-            onLogPast={(activity, minutes) => {
-              const endedAt = new Date();
-              const startedAt = new Date(endedAt.getTime() - minutes * 60_000);
-              void run(async () => {
-                const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
-                  method: "POST",
-                  body: JSON.stringify({
-                    activityId: activity.id,
-                    startedAt: startedAt.toISOString(),
-                    endedAt: endedAt.toISOString(),
-                    intention: "",
-                  }),
-                });
-                maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
-              }, "Block logged");
+            onManualLog={(activity) => {
+              if (state.timer) {
+                setTimerOpen(true);
+                return;
+              }
+              setManualActivity(activity);
             }}
             intentions={intentions}
             onActivateIntention={(activity) =>
@@ -465,68 +453,26 @@ export function GoodBlocksApp() {
           />
         ) : null}
         {tab === "log" ? <LogView blocks={state.blocks} activities={state.activities} onEdit={setEditing} onBack={() => setTab("home")} /> : null}
-        {tab === "chip" ? (
-          <ChipAwayView
-            timer={state.timer}
-            now={now}
-            note={intention}
-            busy={busy}
-            focusId={chipFocus}
-            onNote={(value) => {
-              intentionDirty.current = true;
-              setIntention(value);
-            }}
-            onStartMega={async (megaId, title) => {
-              setBusy(true);
-              try {
-                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip", id: megaId }) });
-                intentionDirty.current = false;
-                setTimerOpen(true);
-                setTimerFinish(false);
-                playStoneTap();
-                await refresh();
-              } catch (error) {
-                const err = error as Error & { code?: string };
-                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || `Could not start ${title}.`);
-                throw error;
-              } finally {
-                setBusy(false);
-              }
-            }}
-            onStartQuick={async (note) => {
-              setBusy(true);
-              try {
-                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip-quick", note }) });
-                intentionDirty.current = false;
-                setTimerOpen(true);
-                setTimerFinish(false);
-                playStoneTap();
-                await refresh();
-              } catch (error) {
-                const err = error as Error & { code?: string };
-                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || "Could not start carving.");
-                throw error;
-              } finally {
-                setBusy(false);
-              }
-            }}
-            onPause={() => void run(async () => { await api("/api/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) }); })}
-            onResume={() => void run(async () => { await api("/api/timer", { method: "POST", body: JSON.stringify({ action: "resume" }) }); })}
-            onStop={() => {
-              setTimerOpen(true);
-              setTimerFinish(true);
-            }}
-          />
-        ) : null}
         {tab === "mega" ? (
           <MegaStonesView
             busy={busy}
             onLogged={async () => {
               await refresh();
             }}
-            onChip={(megaId) => {
-              setChipFocus(megaId);
-              setTab("chip");
+            onChip={async (megaId, title) => {
+              setBusy(true);
+              try {
+                await api("/api/mega", { method: "POST", body: JSON.stringify({ action: "chip", id: megaId }) });
+                intentionDirty.current = false;
+                setTimerOpen(true);
+                playStoneTap();
+                await refresh();
+              } catch (error) {
+                const err = error as Error & { code?: string };
+                showToast(err.code === "timer_active" ? "A block is already timing." : err.message || `Could not start ${title}.`);
+              } finally {
+                setBusy(false);
+              }
             }}
           />
         ) : null}
@@ -617,11 +563,8 @@ export function GoodBlocksApp() {
             intention={intention}
             busy={busy}
             open={timerOpen}
-            finishOpen={timerFinish}
             onOpen={() => setTimerOpen(true)}
             onClose={() => setTimerOpen(false)}
-            onFinishOpen={() => setTimerFinish(true)}
-            onFinishClose={() => setTimerFinish(false)}
             onIntention={(value) => {
               intentionDirty.current = true;
               setIntention(value);
@@ -638,6 +581,33 @@ export function GoodBlocksApp() {
                 }).then(() => undefined),
               )
             }
+          />
+        ) : null}
+
+        {manualActivity && !timer ? (
+          <ManualTimerSheet
+            name={manualActivity.shortName || manualActivity.name}
+            shape={manualActivity.shape}
+            color={manualActivity.color}
+            busy={busy}
+            defaultMinutes={defaultMinutesFor(manualActivity.slug)}
+            onClose={() => setManualActivity(null)}
+            onSave={(times) => {
+              const activity = manualActivity;
+              void run(async () => {
+                const saved = await api<{ id: string; slug: string | null; activityName: string | null }>("/api/blocks", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    activityId: activity.id,
+                    startedAt: times.startedAt,
+                    endedAt: times.endedAt,
+                    intention: "",
+                  }),
+                });
+                setManualActivity(null);
+                maybePromptWalk(saved, state.settings.autoTrackWalkSteps);
+              }, "Block logged");
+            }}
           />
         ) : null}
 
@@ -668,22 +638,21 @@ export function GoodBlocksApp() {
           style={{
             ["--tab-index" as string]: Math.max(
               0,
-              ["home", "reports", "chip", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "chip" || tab === "mega" ? tab : "home"),
+              ["home", "reports", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "mega" ? tab : "home"),
             ),
           }}
         >
           <i
             className="tab-thumb"
             style={{
-              transform: `translateX(${Math.max(0, ["home", "reports", "chip", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "chip" || tab === "mega" ? tab : "home")) * 100}%)`,
+              transform: `translateX(${Math.max(0, ["home", "reports", "mega"].indexOf(tab === "home" || tab === "reports" || tab === "mega" ? tab : "home")) * 100}%)`,
             }}
           />
           {(
             [
               ["home", "Today", HomeIcon],
               ["reports", "Reports", ReportsIcon],
-              ["chip", "Chip Away", ChipIcon],
-              ["mega", "Mega", MegaIcon],
+              ["mega", "Mega Stones", MegaIcon],
             ] as const
           ).map(([id, label, Icon]) => (
             <button

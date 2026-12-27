@@ -21,7 +21,7 @@ export function MegaStonesView({
   onLogged,
 }: {
   busy: boolean;
-  onChip: (megaId: string, title: string) => void;
+  onChip: (megaId: string, title: string) => void | Promise<void>;
   onLogged: () => Promise<void>;
 }) {
   const [board, setBoard] = useState<MegaBoard | null>(null);

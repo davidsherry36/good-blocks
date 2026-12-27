@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { defaultMinutesFor } from "@/lib/catalog";
 import {
   addDays,
   formatClock,
@@ -16,8 +15,6 @@ import { ChevronIcon, MenuIcon } from "./Icons";
 import { TellGoodBlocks } from "./TellGoodBlocks";
 import { TodayStack } from "./TodayStack";
 
-const LOG_MINUTES = [15, 30, 45] as const;
-
 export function HomeView({
   state,
   now,
@@ -26,7 +23,7 @@ export function HomeView({
   onOpenLibrary,
   onStart,
   onStartSuggested,
-  onLogPast,
+  onManualLog,
   onQuickSave,
   onAddAndLog,
   onRememberPhrase,
@@ -45,7 +42,7 @@ export function HomeView({
   onOpenLibrary: () => void;
   onStart: (activity: Activity) => void;
   onStartSuggested: (activity: Activity, minutes: number) => void;
-  onLogPast: (activity: Activity, minutes: number) => void;
+  onManualLog: (activity: Activity) => void;
   onQuickSave: (input: { activityId: string; startedAt: string; endedAt: string; intention: string; oneOffName?: string }) => void;
   onAddAndLog: (input: { name: string; startedAt: string; endedAt: string; intention: string; category?: "body" | "people" | "craft" | "wealth"; stoneId?: string }) => void;
   onRememberPhrase: (phrase: string, activityId: string) => Promise<void> | void;
@@ -58,7 +55,6 @@ export function HomeView({
   onDropIntention: (activityId: string) => void;
 }) {
   const [planning, setPlanning] = useState(false);
-  const [logFor, setLogFor] = useState<Activity | null>(null);
   const [day, setDay] = useState(() => startOfDay(new Date(now)));
   const hold = useRef<number | null>(null);
   const held = useRef(false);
@@ -144,7 +140,7 @@ export function HomeView({
           Choose a few stones for Today.
         </button>
       ) : (
-        <div className="start-stone-row">
+        <div className="start-stone-grid">
           {pinned.map((activity) => {
             const running = state.timer?.activityId === activity.id;
             const paused = Boolean(running && state.timer?.pausedAt);
@@ -169,7 +165,7 @@ export function HomeView({
                   clearHold();
                   hold.current = window.setTimeout(() => {
                     held.current = true;
-                    setLogFor(activity);
+                    onManualLog(activity);
                   }, 420);
                 }}
                 onPointerUp={clearHold}
@@ -185,7 +181,7 @@ export function HomeView({
                 }}
                 onContextMenu={(event) => {
                   event.preventDefault();
-                  if (!running) setLogFor(activity);
+                  if (!running) onManualLog(activity);
                 }}
               >
                 <BlockShape3D shape={activity.shape} color={activity.color} size={78} building={Boolean(running && !paused)} />
@@ -213,36 +209,6 @@ export function HomeView({
                 {activity.shortName}
               </button>
             ))}
-        </div>
-      ) : null}
-
-      {logFor ? (
-        <div className="wheel-back" role="dialog" aria-label={`Log ${logFor.name}`}>
-          <div className="wheel-sheet log-past-sheet">
-            <div className="wheel-head">
-              <button type="button" className="wheel-cancel" onClick={() => setLogFor(null)}>
-                Cancel
-              </button>
-              <div className="wheel-title">Just finished?</div>
-              <span className="wheel-done" />
-            </div>
-            <p className="live-adjust-lead">{logFor.name}</p>
-            <div className="log-past-grid">
-              {[...new Set([defaultMinutesFor(logFor.slug), ...LOG_MINUTES])].map((minutes) => (
-                <button
-                  key={minutes}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    onLogPast(logFor, minutes);
-                    setLogFor(null);
-                  }}
-                >
-                  {minutes}m
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       ) : null}
     </div>
