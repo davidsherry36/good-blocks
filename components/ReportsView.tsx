@@ -88,6 +88,7 @@ export function ReportsView({
         <DailyReport
           day={anchor}
           today={today}
+          now={now}
           blocks={dayBlocks}
           activities={activities}
           onPrev={() => setAnchor(addDays(anchor, -1))}
@@ -143,6 +144,7 @@ function Stepper({
 function DailyReport({
   day,
   today,
+  now,
   blocks,
   activities,
   onPrev,
@@ -151,6 +153,7 @@ function DailyReport({
 }: {
   day: Date;
   today: Date;
+  now: number;
   blocks: Block[];
   activities: Activity[];
   onPrev: () => void;
@@ -175,6 +178,7 @@ function DailyReport({
       <div className="report-cairn">
         <DaySculpture blocks={blocks} activities={activities} onOpen={onEdit} />
       </div>
+      <DayHourTimeline day={day} today={today} now={now} blocks={ordered} onEdit={onEdit} />
       {ordered.length === 0 ? (
         <div className="empty">No stones on this day.</div>
       ) : (
@@ -195,6 +199,115 @@ function DailyReport({
         </div>
       )}
     </>
+  );
+}
+
+const HOUR_PX = 62;
+const MIN_BAR = 34;
+
+function mineralTone(hex: string) {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? raw.split("").map((char) => char + char).join("") : raw;
+  const value = Number.parseInt(full, 16);
+  if (!Number.isFinite(value) || full.length !== 6) return { bg: "#c4b8a4", ink: "#2a2c28" };
+  const mix = (channel: number) => Math.round(channel * 0.78 + 78 * 0.22);
+  const red = mix((value >> 16) & 255);
+  const green = mix((value >> 8) & 255);
+  const blue = mix(value & 255);
+  const lum = 0.299 * red + 0.587 * green + 0.114 * blue;
+  return { bg: `rgb(${red}, ${green}, ${blue})`, ink: lum > 168 ? "#2a2c28" : "#f7f4ee" };
+}
+
+function hourLabel(hour: number) {
+  const normalized = ((hour % 24) + 24) % 24;
+  const suffix = normalized >= 12 ? "pm" : "am";
+  const display = normalized % 12 === 0 ? 12 : normalized % 12;
+  return `${display}${suffix}`;
+}
+
+function DayHourTimeline({
+  day,
+  today,
+  now,
+  blocks,
+  onEdit,
+}: {
+  day: Date;
+  today: Date;
+  now: number;
+  blocks: Block[];
+  onEdit: (block: Block) => void;
+}) {
+  const dayStart = startOfDay(day).getTime();
+  const minutesOf = (iso: string) => (new Date(iso).getTime() - dayStart) / 60_000;
+  const starts = blocks.map((block) => minutesOf(block.startedAt));
+  const ends = blocks.map((block) => minutesOf(block.endedAt));
+  const earliest = starts.length ? Math.min(...starts) : 6 * 60;
+  const latest = ends.length ? Math.max(...ends) : 22 * 60;
+  const rangeStart = Math.floor(Math.min(6 * 60, earliest) / 60) * 60;
+  const rangeEnd = Math.ceil(Math.max(22 * 60, latest) / 60) * 60;
+  const hours = Array.from({ length: (rangeEnd - rangeStart) / 60 + 1 }, (_, index) => rangeStart / 60 + index);
+  const height = ((rangeEnd - rangeStart) / 60) * HOUR_PX;
+  const isToday = sameDay(day, today);
+  const nowMinute = (now - dayStart) / 60_000;
+  const showNow = isToday && nowMinute >= rangeStart && nowMinute <= rangeEnd;
+
+  const placed = blocks.map((block) => {
+    const start = minutesOf(block.startedAt);
+    const end = Math.max(start + 8, minutesOf(block.endedAt));
+    return { block, start, end };
+  });
+  const lanes = placed.map(() => 0);
+  for (let index = 0; index < placed.length; index += 1) {
+    const used = new Set<number>();
+    for (let earlier = 0; earlier < index; earlier += 1) {
+      const overlaps = placed[earlier]!.end > placed[index]!.start && placed[earlier]!.start < placed[index]!.end;
+      if (overlaps) used.add(lanes[earlier]!);
+    }
+    let lane = 0;
+    while (used.has(lane)) lane += 1;
+    lanes[index] = lane;
+  }
+  const laneCount = Math.max(1, ...lanes, 0);
+
+  return (
+    <div className="day-hours" aria-label="Hourly day">
+      <div className="day-hours-axis" style={{ height }}>
+        {hours.map((hour) => (
+          <span key={hour} style={{ top: ((hour * 60 - rangeStart) / 60) * HOUR_PX }}>
+            {hourLabel(hour)}
+          </span>
+        ))}
+      </div>
+      <div className="day-hours-plot" style={{ height }}>
+        {hours.map((hour) => (
+          <i key={hour} className="day-hours-line" style={{ top: ((hour * 60 - rangeStart) / 60) * HOUR_PX }} />
+        ))}
+        {showNow ? <i className="day-hours-now" style={{ top: ((nowMinute - rangeStart) / 60) * HOUR_PX }} /> : null}
+        {placed.map((item, index) => {
+          const top = ((item.start - rangeStart) / 60) * HOUR_PX;
+          const rawHeight = ((item.end - item.start) / 60) * HOUR_PX;
+          const tone = mineralTone(item.block.color);
+          const width = `calc((100% - 8px) / ${laneCount})`;
+          const left = `calc(4px + ${lanes[index]} * (100% - 8px) / ${laneCount})`;
+          return (
+            <button
+              key={item.block.id}
+              type="button"
+              className="day-hours-bar"
+              style={{ top, height: Math.max(MIN_BAR, rawHeight), left, width, background: tone.bg, color: tone.ink }}
+              onClick={() => onEdit(item.block)}
+            >
+              <span>
+                <i style={{ background: tone.ink }} />
+                {item.block.ticktickTitle || item.block.activityName}
+              </span>
+              <b>{formatDuration(blockDurationMs(item.block))}</b>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
